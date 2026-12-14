@@ -15,12 +15,12 @@
   "devDependencies": {
     "@material/material-color-utilities": "^0.4.0",
     "@playwright/test": "^1.64.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.4",
-    "svelte": "^5.57.3",
+    "svelte": "^5.60.2",
     "svelte-check": "^4.7.7",
     "typescript": "^6.0.3",
-    "vite": "^8.2.2"
+    "vite": "^8.4.1"
   },
   "dependencies": {
     "bits-ui": "^2.20.2",
