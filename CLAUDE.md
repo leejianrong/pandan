@@ -120,7 +120,7 @@ client (Claude.ai, ChatGPT, Cursor) can add with a URL, no local install — [AD
 0025](docs/adr/0025-hosted-remote-mcp-server.md). It sits on top of its own prerequisite,
 **EPIC-281** ("OAuth 2.1 auth core, device flow & scoped tokens", fully shipped), which built
 Pandan's own OAuth 2.1 authorization-server core and the CLI's `pandan auth login` device flow —
-[ADR 0024](docs/adr/0024-oauth-device-flow-and-scoped-tokens.md). **Five of M10's six cards have
+[ADR 0024](docs/adr/0024-oauth-device-flow-and-scoped-tokens.md). **All six of M10's cards have
 shipped**: the Streamable HTTP transport (KAN-1732, `app/mcp_host.py`), RFC 9728 protected-resource
 metadata (KAN-1733, `app/oauth_metadata.py`), RFC 7591 Dynamic Client Registration + CIMD
 (KAN-1734, `app/oauth_client.py`), **KAN-1735 — the OAuth 2.1 `authorization_code`+PKCE
@@ -145,9 +145,9 @@ either way). `GET /api/v1/tokens` already listed every kind uniformly by constru
 now also exposes `client_name` (via a joined `PersonalAccessToken.oauth_client` relationship) so the
 Tokens UI can label an app-issued token by the connected app's registered name instead of requiring
 one — `DELETE /tokens/{id}` needed no change, since revocation was already per-row and kind-agnostic.
-Not an MCP change: `list_tokens`/`create_token` were never MCP tools. Remaining: **KAN-1737** (docs:
-reposition hosted MCP + the CLI as the top-billed options, stdio repositioned as the self-hosting
-fallback).
+Not an MCP change: `list_tokens`/`create_token` were never MCP tools. The last card, **KAN-1737**
+(docs: hosted MCP + the CLI as the top-billed options, stdio as the self-hosting fallback), shipped in
+`1927a50` (2026-09-27).
 
 The MCP surface was right-sized in V49 at **49 tools**: measured at 8,775 `o200k_base` tokens of resident
 schema per session, shipped at **7,388** (compact; 10,307 pretty-printed) after
