@@ -29,6 +29,7 @@ import {
   removeDependency,
   removeLink,
   updateBoard,
+  type BoardLifecycle,
   updateCard,
   updateEpic,
   type Board,
@@ -119,8 +120,12 @@ export async function setActiveBoard(id: number): Promise<void> {
   ]);
 }
 
-export async function addBoard(name: string, workspaceId?: number | null): Promise<void> {
-  const created = await createBoard({ name, workspace_id: workspaceId ?? undefined });
+export async function addBoard(
+  name: string,
+  workspaceId?: number | null,
+  lifecycle?: BoardLifecycle,
+): Promise<void> {
+  const created = await createBoard({ name, workspace_id: workspaceId ?? undefined, lifecycle });
   await refetchBoards();
   await setActiveBoard(created.id); // creating a board switches to it
 }
@@ -129,8 +134,9 @@ export async function editBoard(
   id: number,
   name: string,
   workspaceId?: number | null,
+  lifecycle?: BoardLifecycle,
 ): Promise<void> {
-  await updateBoard(id, { name, workspace_id: workspaceId });
+  await updateBoard(id, { name, workspace_id: workspaceId, lifecycle });
   await refetchBoards();
 }
 

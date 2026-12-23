@@ -765,6 +765,7 @@ def test_update_board_advertises_every_boardupdate_field():
         "board_id",
         "name",
         "key",
+        "lifecycle",
         "autosync_enabled",
         "autosync_advance_to_done",
         "outbound_webhook_url",

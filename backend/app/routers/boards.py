@@ -59,6 +59,7 @@ from ..ref_text import render_refs
 from ..schemas import (
     ActivityRead,
     BoardCreate,
+    BoardLifecycle,
     BoardMetricsRead,
     BoardRead,
     BoardUpdate,
@@ -103,6 +104,9 @@ def resolve_board_id(db: Session, board_id: int | None) -> int:
 
 @router.get("", response_model=list[BoardRead])
 def list_boards(
+    lifecycle: list[BoardLifecycle] | None = Query(
+        None, description="only boards in these lifecycle states (repeatable)"
+    ),
     db: Session = Depends(get_db),
     principal: User = Depends(get_principal),
 ) -> list[Board]:
@@ -111,6 +115,8 @@ def list_boards(
     else the board_member role), attached transiently for the switcher's role
     badge (mirrors how ``MemberRead.email`` is attached in the members router)."""
     query = select(Board).order_by(Board.id).where(Board.id.in_(visible_board_ids(principal)))
+    if lifecycle:
+        query = query.where(Board.lifecycle.in_([state.value for state in lifecycle]))
     boards = list(db.scalars(query).all())
     # One lookup of the caller's member roles across all their boards.
     member_roles = dict(
@@ -224,7 +230,11 @@ def create_board(
             payload.name, _owner_keys(db, principal.id)
         )
         board = Board(
-            name=payload.name, key=key, owner_id=principal.id, workspace_id=payload.workspace_id
+            name=payload.name,
+            key=key,
+            owner_id=principal.id,
+            workspace_id=payload.workspace_id,
+            lifecycle=payload.lifecycle.value,
         )
         db.add(board)
         try:

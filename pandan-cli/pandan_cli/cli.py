@@ -2612,7 +2612,14 @@ def _cmd_warmup(client: PandanClient, config: Config, args: argparse.Namespace) 
 # Boards are owner-scoped, not board-scoped: no --board targeting here.
 
 
+# Mirrors the API's ``BoardLifecycle`` (the CLI must not import the backend).
+BOARD_LIFECYCLES = ["active", "maintenance", "incubating", "paused", "archived"]
+
+
 def _cmd_board_list(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    # Only sent when asked for, so the unfiltered call is exactly what it always was.
+    if args.lifecycle:
+        return client.list_boards(lifecycle=args.lifecycle)
     return client.list_boards()
 
 
@@ -2706,7 +2713,9 @@ def _cmd_board_create(client: PandanClient, config: Config, args: argparse.Names
     # --workspace (M9 V67, KAN-1056) is a plain numeric workspace id — a workspace has no `key`/ref
     # namespace of its own (ADR 0021 §Consequences), so unlike --board there is no
     # richer form to resolve; `pandan workspace list` is how you find the id.
-    return client.create_board(args.name, key=args.key, workspace_id=args.workspace)
+    return client.create_board(
+        args.name, key=args.key, workspace_id=args.workspace, lifecycle=args.lifecycle
+    )
 
 
 def _cmd_board_get(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
@@ -2747,6 +2756,7 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
     fields = {
         "name": args.name,
         "key": args.key,
+        "lifecycle": args.lifecycle,
         "autosync_enabled": args.autosync_enabled,
         "autosync_advance_to_done": args.autosync_advance_to_done,
         "outbound_webhook_url": args.outbound_webhook_url,
@@ -2756,7 +2766,7 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
     }
     if all(value is None for value in fields.values()):
         raise CliError(
-            "nothing to update (pass --name / --key / --workspace / "
+            "nothing to update (pass --name / --key / --lifecycle / --workspace / "
             "--autosync-enabled|-disabled / "
             "--autosync-advance-to-done|--no-autosync-advance-to-done / "
             "--outbound-webhook-url / --outbound-webhook-secret[-stdin] / "
@@ -4164,6 +4174,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_board_list = board_sub.add_parser("list", parents=[common], help="list your boards")
     _add_fields_arg(p_board_list, "id,name,owner_id")
+    p_board_list.add_argument(
+        "--lifecycle",
+        action="append",
+        choices=BOARD_LIFECYCLES,
+        help="only boards in this lifecycle state (repeatable)",
+    )
     p_board_list.set_defaults(func=_cmd_board_list, noun="board")
 
     p_board_use = board_sub.add_parser(
@@ -4194,6 +4210,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_board_create.add_argument(
+        "--lifecycle",
+        choices=BOARD_LIFECYCLES,
+        help="the project's state (default: active)",
+    )
+    p_board_create.add_argument(
         "--workspace",
         type=int,
         metavar="WORKSPACE_ID",
@@ -4215,6 +4236,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_board_update.add_argument("--name", help="rename the board")
     p_board_update.add_argument(
         "--key", help="change the board-local ref prefix, e.g. ENG (V51)"
+    )
+    p_board_update.add_argument(
+        "--lifecycle", choices=BOARD_LIFECYCLES, help="set the project's lifecycle state"
     )
     p_board_update.add_argument(
         "--workspace",

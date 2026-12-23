@@ -189,8 +189,15 @@ pandan board create "Q4 planning"
 pandan board create "Engineering" --key ENG
 pandan board update 5 --name "Pandan Roadmap"
 pandan board update 5 --key PDN
+pandan board update 5 --lifecycle paused
+pandan board list --lifecycle active --lifecycle maintenance
 pandan board delete 5
 ```
+
+A board's **lifecycle** says where the project stands: `active` (the default), `maintenance`,
+`incubating`, `paused` or `archived`. It changes nothing about how the board works; it is there so a
+portfolio of many projects can be filtered and ranked by what is actually in play. `board list
+--lifecycle` takes the flag more than once.
 
 Every board has a **key** — a short prefix like `ENG`, two to ten characters, an uppercase letter
 followed by uppercase letters and digits. Omit `--key` and one is derived from the name, so a create

@@ -108,6 +108,14 @@ class Board(Base):
     # native type — so the shape lives in the migration as well as in
     # ``board_keys.BOARD_KEY_PATTERN`` and the Pydantic schemas.
     key: Mapped[str] = mapped_column(String(10), nullable=False)
+    # Where this project stands in its life (PAN-257): ``active`` (default),
+    # ``maintenance``, ``incubating``, ``paused`` or ``archived``. A varchar + CHECK like
+    # ``card.column``, so adding a state later needs no ``ALTER TYPE``. A portfolio of
+    # tens of projects cannot all be treated as active; this is what lets a dashboard
+    # and the agents' planning tell them apart.
+    lifecycle: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="active"
+    )
     # FK → user.id (a UUID). ON DELETE SET NULL: deleting a user unclaims their
     # boards rather than cascading away the boards + all their cards.
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -204,6 +212,10 @@ class Board(Base):
         CheckConstraint(
             "key ~ '^[A-Z][A-Z0-9]{1,9}$'",
             name="ck_board_key_shape",
+        ),
+        CheckConstraint(
+            "lifecycle IN ('active', 'maintenance', 'incubating', 'paused', 'archived')",
+            name="ck_board_lifecycle",
         ),
     )
 

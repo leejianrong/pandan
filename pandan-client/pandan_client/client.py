@@ -272,12 +272,21 @@ class PandanClient:
 
     # --- boards (discovery — V10) -------------------------------------------
 
-    def list_boards(self) -> dict[str, Any]:
-        """List the boards the caller's user owns (owner-scoped by the API)."""
-        return {"boards": self._request("GET", "/boards").json()}
+    def list_boards(self, *, lifecycle: list[str] | None = None) -> dict[str, Any]:
+        """List the boards the caller can see (owner/member-scoped by the API).
+
+        ``lifecycle`` (PAN-257) keeps only boards in those states — ``active``,
+        ``maintenance``, ``incubating``, ``paused``, ``archived``."""
+        params = {"lifecycle": lifecycle} if lifecycle else None
+        return {"boards": self._request("GET", "/boards", params=params).json()}
 
     def create_board(
-        self, name: str, *, key: str | None = None, workspace_id: int | None = None
+        self,
+        name: str,
+        *,
+        key: str | None = None,
+        workspace_id: int | None = None,
+        lifecycle: str | None = None,
     ) -> dict[str, Any]:
         """Create a board owned by the caller's user.
 
@@ -291,7 +300,9 @@ class PandanClient:
         are a member of — 403 if you aren't (uniformly for an unknown workspace id too).
         Omit it and the board stays personal (``workspace_id: null``), today's unchanged
         default."""
-        payload = _clean({"name": name, "key": key, "workspace_id": workspace_id})
+        payload = _clean(
+            {"name": name, "key": key, "workspace_id": workspace_id, "lifecycle": lifecycle}
+        )
         return self._request("POST", "/boards", json=payload).json()
 
     def update_board(
@@ -300,6 +311,7 @@ class PandanClient:
         *,
         name: str | None = None,
         key: str | None = None,
+        lifecycle: str | None = None,
         autosync_enabled: bool | None = None,
         autosync_advance_to_done: bool | None = None,
         outbound_webhook_url: str | None = None,
@@ -328,6 +340,7 @@ class PandanClient:
             {
                 "name": name,
                 "key": key,
+                "lifecycle": lifecycle,
                 "autosync_enabled": autosync_enabled,
                 "autosync_advance_to_done": autosync_advance_to_done,
                 "outbound_webhook_url": outbound_webhook_url,
