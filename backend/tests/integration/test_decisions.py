@@ -24,19 +24,21 @@ ASK = {
 
 
 @pytest.fixture
-def client(logged_in_client):
-    return logged_in_client
+def owner(login_as):
+    """A cookie-session human. (The bare ``client`` fixture has no cookie, so a bearer
+    header on it is the only credential — a cookie would win over it.)"""
+    return login_as(*ALICE)
 
 
-def _flagged(client, **extra):
-    card = client.post(CARDS, json={"title": "T"}).json()
-    r = client.post(f"{CARDS}/{card['id']}/needs-human", json={"decision": ASK, **extra})
+def _flagged(owner, **extra):
+    card = owner.post(CARDS, json={"title": "T"}).json()
+    r = owner.post(f"{CARDS}/{card['id']}/needs-human", json={"decision": ASK, **extra})
     assert r.status_code == 200, r.text
     return r.json()
 
 
-def test_a_decision_is_returned_pending_with_its_options_and_default(client):
-    card = _flagged(client)
+def test_a_decision_is_returned_pending_with_its_options_and_default(owner):
+    card = _flagged(owner)
     d = card["decision"]
     assert d["status"] == "pending"
     assert d["options"] == ["github", "google"]
@@ -47,9 +49,9 @@ def test_a_decision_is_returned_pending_with_its_options_and_default(client):
     assert card["needs_human_at"] is not None
 
 
-def test_answering_clears_the_flag_and_records_who_and_what(client):
-    card = _flagged(client)
-    r = client.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "google", "note": "SSO"})
+def test_answering_clears_the_flag_and_records_who_and_what(owner):
+    card = _flagged(owner)
+    r = owner.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "google", "note": "SSO"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["needs_human"] is False
@@ -59,24 +61,24 @@ def test_answering_clears_the_flag_and_records_who_and_what(client):
     assert (d["status"], d["answer"], d["answer_note"]) == ("answered", "google", "SSO")
     assert d["answered_by"] == "alice@example.com"
     assert d["answered_at"] is not None
-    comments = client.get(f"{CARDS}/{card['id']}/comments").json()
+    comments = owner.get(f"{CARDS}/{card['id']}/comments").json()
     assert [c["body"] for c in comments] == ["SSO"]
 
 
-def test_answer_must_be_one_of_the_options_and_is_required(client):
-    card = _flagged(client)
+def test_answer_must_be_one_of_the_options_and_is_required(owner):
+    card = _flagged(owner)
     url = f"{CARDS}/{card['id']}/resolve"
-    assert client.post(url, json={"answer": "okta"}).status_code == 422
-    assert client.post(url).status_code == 422  # a decision needs an answer
-    assert client.get(f"{CARDS}/{card['id']}").json()["needs_human"] is True
+    assert owner.post(url, json={"answer": "okta"}).status_code == 422
+    assert owner.post(url).status_code == 422  # a decision needs an answer
+    assert owner.get(f"{CARDS}/{card['id']}").json()["needs_human"] is True
 
 
-def test_answering_without_a_decision_is_422_but_plain_resolve_still_works(client):
-    card = client.post(CARDS, json={"title": "plain"}).json()
-    client.post(f"{CARDS}/{card['id']}/needs-human", json={"attention_note": "help"})
+def test_answering_without_a_decision_is_422_but_plain_resolve_still_works(owner):
+    card = owner.post(CARDS, json={"title": "plain"}).json()
+    owner.post(f"{CARDS}/{card['id']}/needs-human", json={"attention_note": "help"})
     url = f"{CARDS}/{card['id']}/resolve"
-    assert client.post(url, json={"answer": "x"}).status_code == 422
-    plain = client.post(url)
+    assert owner.post(url, json={"answer": "x"}).status_code == 422
+    plain = owner.post(url)
     assert plain.status_code == 200
     assert plain.json()["needs_human"] is False
 
@@ -91,9 +93,9 @@ def test_answering_without_a_decision_is_422_but_plain_resolve_still_works(clien
         {"question": "q", "options": ["a", "b", "c", "d", "e", "f", "g"]},
     ],
 )
-def test_malformed_decisions_are_422(client, bad):
-    card = client.post(CARDS, json={"title": "T"}).json()
-    r = client.post(f"{CARDS}/{card['id']}/needs-human", json={"decision": bad})
+def test_malformed_decisions_are_422(owner, bad):
+    card = owner.post(CARDS, json={"title": "T"}).json()
+    r = owner.post(f"{CARDS}/{card['id']}/needs-human", json={"decision": bad})
     assert r.status_code == 422
 
 
@@ -116,8 +118,8 @@ def test_an_agent_token_can_ask_but_not_answer(login_as, client):
     assert alice.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "github"}).status_code == 200
 
 
-def test_a_fresh_flag_replaces_an_answered_decision(client):
-    card = _flagged(client)
-    client.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "github"})
-    again = client.post(f"{CARDS}/{card['id']}/needs-human", json={"attention_note": "again"})
+def test_a_fresh_flag_replaces_an_answered_decision(owner):
+    card = _flagged(owner)
+    owner.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "github"})
+    again = owner.post(f"{CARDS}/{card['id']}/needs-human", json={"attention_note": "again"})
     assert again.json()["decision"] is None

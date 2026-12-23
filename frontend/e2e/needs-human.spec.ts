@@ -78,12 +78,13 @@ test("a card flagged needs-human renders the needs-human badge", async ({ page }
 // PAN-270: a structured decision shows its options and recommended default, and
 // answering it through the UI clears the flag and records the outcome.
 test("a decision can be answered from the card modal", async ({ page }) => {
-  await openFreshBoard(page);
+  const boardName = await openFreshBoard(page);
   const title = uniqueTitle("decision");
   await createCard(page, "Todo", title);
 
   const boards = await (await page.request.get("/api/v1/boards")).json();
-  const cards = await (await page.request.get(`/api/v1/cards?board_id=${boards[0].id}`)).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+  const cards = await (await page.request.get(`/api/v1/cards?board_id=${board.id}`)).json();
   const card = cards.cards?.find((c: { title: string }) => c.title === title) ??
     cards.find((c: { title: string }) => c.title === title);
   const flagged = await page.request.post(`/api/v1/cards/${card.id}/needs-human`, {
