@@ -118,6 +118,10 @@ def _resolve_pat(db: Session, raw: str) -> User | None:
     if user is not None:
         # Non-mapped transient attributes; never flushed, carried per-request only.
         user._pat_scope = scope
+        # ADR 0027: which token acted, for activity/comment attribution.
+        user._pat_id = pat.id
+        user._pat_kind = pat.kind
+        user._pat_label = pat.label
         if board_ids:
             user._pat_board_ids = frozenset(board_ids)
     return user

@@ -421,6 +421,8 @@ class CommentRead(BaseModel):
     body: str
     # The authoring user (UUID), or null once that user is deleted (SET NULL).
     author_id: uuid.UUID | None
+    # ADR 0027: the agent token's label when an agent wrote it, else null (a human).
+    author_agent_label: str | None = None
     created_at: datetime
 
 
@@ -921,6 +923,10 @@ class ActivityRead(BaseModel):
     actor_user_id: uuid.UUID | None
     # Denormalised human handle for the actor (email / assignee), survives deletion.
     actor_label: str | None
+    # ADR 0027: ``human`` / ``agent`` (null on rows that predate it) and the agent
+    # token's label, copied at write time. An agent row reads "<label>, for <actor_label>".
+    actor_kind: str | None = None
+    actor_agent_label: str | None = None
     entity_type: str
     entity_id: int
     action: str

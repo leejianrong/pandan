@@ -28,7 +28,8 @@
     TrendingUp,
     Users,
   } from "lucide-svelte";
-  import type { ActivityAction } from "../api";
+  import { actorDisplay, type ActivityAction } from "../api";
+  import AgentChip from "./AgentChip.svelte";
   import { activeBoard, boardStore } from "../board.svelte";
   import {
     cyclesInScope,
@@ -636,7 +637,7 @@
               <p class="feed-meta">
                 <span class="feed-actor">
                   <span class="actor-avatar" aria-hidden="true">{actorInitial(entry.actor_label)}</span>
-                  {entry.actor_label ?? "unknown"}
+                  {actorDisplay(entry)}{#if entry.actor_agent_label}<AgentChip />{/if}
                 </span>
                 <span class="feed-dot" aria-hidden="true">·</span>
                 <time datetime={entry.ts} title={fullTime(entry.ts)}>{relTime(entry.ts)}</time>

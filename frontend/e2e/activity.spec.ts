@@ -57,3 +57,36 @@ test("activity panel screenshots — light + dark", async ({ page }, testInfo) =
   await expect(page.locator(':root[data-theme="dark"]')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("activity-dark.png"), fullPage: true });
 });
+
+// ADR 0027 (PAN-225): a write made through an agent token reads "<label>, for <owner>"
+// with an agent marker; a human's own write shows no marker.
+test("an agent-token write is attributed to its label and owner", async ({ page }) => {
+  const boardName = await openFreshBoard(page);
+  const boards = await (await page.request.get("/api/v1/boards")).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+
+  const tok = await page.request.post("/api/v1/tokens", {
+    data: { name: "e2e agent", kind: "agent", label: "e2e-alex" },
+  });
+  expect(tok.ok()).toBeTruthy();
+  const { token, id } = await tok.json();
+
+  const title = uniqueTitle("by-agent");
+  // A cookie-less request context, so only the bearer identifies the writer.
+  const created = await (await import("@playwright/test")).request.newContext({
+    baseURL: new URL(page.url()).origin,
+  });
+  const res = await created.post("/api/v1/cards", {
+    data: { title, board_id: board.id },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(res.ok()).toBeTruthy();
+  await created.dispose();
+
+  await openView(page, "Activity");
+  const row = page.locator(".feed .feed-row", { hasText: title });
+  await expect(row).toContainText("e2e-alex, for");
+  await expect(row.locator(".agent-chip")).toBeVisible();
+
+  await page.request.delete(`/api/v1/tokens/${id}`);
+});

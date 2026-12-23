@@ -138,6 +138,8 @@ export interface Comment {
   id: number;
   body: string;
   author_id: string | null;
+  // ADR 0027: the agent token's label when an agent wrote it; null for a human.
+  author_agent_label?: string | null;
   created_at: string;
 }
 
@@ -1046,6 +1048,13 @@ export type ActivityAction =
   | "resolved"
   | "purged";
 
+// How an activity row names its actor: "alex, for you@example.com" for an agent
+// token's write (ADR 0027), the plain label otherwise.
+export function actorDisplay(a: Pick<Activity, "actor_label" | "actor_agent_label">): string {
+  const owner = a.actor_label ?? "unknown";
+  return a.actor_agent_label ? `${a.actor_agent_label}, for ${owner}` : owner;
+}
+
 export interface Activity {
   id: number;
   board_id: number;
@@ -1053,6 +1062,10 @@ export interface Activity {
   actor_user_id: string | null;
   // Denormalised human handle for the actor (email / assignee), survives deletion.
   actor_label: string | null;
+  // ADR 0027: "human" | "agent" (null on rows that predate it) and the agent token's
+  // label; an agent row reads "<label>, for <actor_label>".
+  actor_kind?: "human" | "agent" | null;
+  actor_agent_label?: string | null;
   entity_type: ActivityEntityType;
   entity_id: number;
   action: ActivityAction;
