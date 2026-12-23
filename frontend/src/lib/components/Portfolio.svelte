@@ -12,6 +12,7 @@
   } from "../api";
   import { setActiveBoard } from "../board.svelte";
   import { ago, rankByAttention } from "../portfolio";
+  import NeedsYou from "./NeedsYou.svelte";
 
   let { navigate }: { navigate: () => void } = $props();
 
@@ -82,6 +83,8 @@
       <p class="page-sub">Every project, the ones that need you first.</p>
     </div>
   </div>
+
+  <NeedsYou embedded />
 
   <div class="portfolio-filters" role="group" aria-label="Lifecycle filter">
     {#each BOARD_LIFECYCLES as state (state)}

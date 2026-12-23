@@ -3553,3 +3553,46 @@ button.primary:disabled {
 .portfolio-flag.signal {
   border-style: dashed;
 }
+
+/* Phone layout for the portfolio + needs-you list (PAN-263). One column, wrapping
+   text, and touch-sized targets — usable at 390px with no horizontal scroll. */
+.needs-you-embedded {
+  margin-bottom: 1.2rem;
+}
+.needs-you-row,
+.portfolio-row {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 720px) {
+  .portfolio-filters {
+    gap: 0.4rem 1rem;
+  }
+  .portfolio-filter {
+    min-height: 44px;
+  }
+  .portfolio-filter input,
+  .portfolio-thresholds input {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .portfolio-thresholds input {
+    min-height: 44px;
+    width: 100%;
+  }
+  .portfolio-thresholds label {
+    flex: 1 1 8rem;
+  }
+  .portfolio-row {
+    min-height: 44px;
+  }
+  .needs-you-row button {
+    min-height: 44px;
+    flex: 1 1 8rem;
+  }
+  .handoff-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
