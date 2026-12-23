@@ -229,6 +229,14 @@ previous page's cursor line.
 This is the audit trail. When a card is in a state nobody expects, the activity feed says who put it
 there, whether that was a person or an agent.
 
+A write made through an **agent token** (one created with a label, see
+[Mint a personal access token](../first-steps.md#mint-a-personal-access-token)) names both: the actor
+column reads `alex, for you@example.com`. A write from the web UI or a personal token shows only the
+person. The label is copied onto the row when it is written, so history still reads correctly after
+you revoke the token, and rows from before labels existed are unchanged. A comment from an agent token
+starts with `[agent:alex]`. `--json` rows carry `actor_kind` (`human` or `agent`, null on old rows) and
+`actor_agent_label`; comments carry `author_agent_label`.
+
 ## Notification inbox
 
 Notifications are per user, not per board, so these commands take no `--board`.
