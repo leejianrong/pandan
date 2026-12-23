@@ -143,6 +143,23 @@ POPULATED: dict[str, tuple[list[str], dict, str]] = {
         ]},
         "1 cycle",
     ),
+    "portfolio": (
+        ["portfolio"],
+        {"portfolio": [
+            {"id": 1, "key": "PAN", "name": "Pandan", "lifecycle": "active",
+             "needs_human": 1, "signals": []},
+            {"id": 2, "key": "KAY", "name": "Kaya", "lifecycle": "paused", "signals": []},
+        ]},
+        "2 projects",
+    ),
+    "needs-you": (
+        ["needs-you"],
+        {"needs_you": [
+            {"ticket_number": "KAN-1", "board_name": "Pandan", "age_seconds": 60,
+             "title": "t", "overdue": False},
+        ]},
+        "1 item waiting on you",
+    ),
     "pi list": (
         ["pi", "list", "--board", "5"],
         {"planning_intervals": [
@@ -240,6 +257,10 @@ EMPTY: dict[str, tuple[list[str], dict, str]] = {
     ),
     "cycle list": (
         ["cycle", "list", "--board", "5"], {"cycles": []}, "(no cycles)\n0 cycles\n"
+    ),
+    "portfolio": (["portfolio"], {"portfolio": []}, "(no portfolio)\n0 projects\n"),
+    "needs-you": (
+        ["needs-you"], {"needs_you": []}, "(no needs_you)\n0 items waiting on you\n"
     ),
     "pi list": (
         ["pi", "list", "--board", "5"],

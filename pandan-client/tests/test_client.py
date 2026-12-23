@@ -1551,3 +1551,19 @@ def test_poll_device_token_returns_the_success_body_unchanged():
     )
     out = make_client(handler).poll_device_token("raw-secret")
     assert out["token"] == "pandan_pat_abc123"
+
+
+def test_portfolio_reads_the_summary_and_wraps_it():
+    handler, seen = capture(httpx.Response(200, json=[{"id": 1, "signals": []}]))
+    out = make_client(handler).portfolio(lifecycle=["paused"], wip_limit=3)
+    assert seen["method"] == "GET"
+    assert seen["path"] == "/api/v1/boards/summary"
+    assert seen["params"] == {"lifecycle": "paused", "wip_limit": "3"}
+    assert out == {"portfolio": [{"id": 1, "signals": []}]}
+
+
+def test_needs_you_reads_the_cross_board_list_and_wraps_it():
+    handler, seen = capture(httpx.Response(200, json=[{"card_id": 7}]))
+    out = make_client(handler).needs_you()
+    assert (seen["method"], seen["path"]) == ("GET", "/api/v1/needs-you")
+    assert out == {"needs_you": [{"card_id": 7}]}

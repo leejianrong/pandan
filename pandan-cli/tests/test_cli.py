@@ -121,6 +121,12 @@ class FakeClient:
     def list_boards(self, **kw):
         return self._call("list_boards", **kw)
 
+    def portfolio(self, **kw):
+        return self._call("portfolio", **kw)
+
+    def needs_you(self):
+        return self._call("needs_you")
+
     def create_board(self, name, **kw):
         return self._call("create_board", name=name, **kw)
 
@@ -5806,3 +5812,43 @@ def test_board_lifecycle_rejects_an_unknown_state(monkeypatch, env):
     patch_client(monkeypatch, FakeClient(result=BOARD))
     with pytest.raises(SystemExit):
         cli.run(["board", "update", "5", "--lifecycle", "dormant"])
+
+
+def test_portfolio_lines_show_only_what_needs_attention(monkeypatch, env, capsys):
+    """PAN-262: a healthy project is `ok`; a flagged one lists its non-zero counts and
+    signal codes, so the busy rows are visibly longer."""
+    rows = {"portfolio": [
+        {"id": 1, "key": "PAN", "name": "Pandan", "lifecycle": "active",
+         "overdue_decisions": 1, "needs_human": 2, "blocked": 0,
+         "signals": [{"code": "stale", "reason": "no activity in 14+ days"}]},
+        {"id": 2, "key": "KAY", "name": "Kaya", "lifecycle": "paused", "signals": []},
+    ]}
+    patch_client(monkeypatch, FakeClient(result=rows))
+    assert cli.run(["portfolio"]) == 0
+    out = capsys.readouterr().out
+    assert "1\tPAN\tPandan\tactive\toverdue=1 needs-you=2 stale" in out
+    assert "2\tKAY\tKaya\tpaused\tok" in out
+
+
+def test_portfolio_flags_reach_the_client_only_when_given(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result={"portfolio": []}))
+    assert cli.run(["portfolio"]) == 0
+    assert fake.calls == [("portfolio", {})]
+    fake = patch_client(monkeypatch, FakeClient(result={"portfolio": []}))
+    assert cli.run(["portfolio", "--lifecycle", "active", "--wip-limit", "3"]) == 0
+    assert fake.calls == [("portfolio", {"lifecycle": ["active"], "wip_limit": 3})]
+
+
+def test_needs_you_line_leads_with_the_ask(monkeypatch, env, capsys):
+    rows = {"needs_you": [
+        {"ref": "PAN-7", "ticket_number": "KAN-9", "board_name": "Pandan",
+         "age_seconds": 7200, "overdue": True, "attention_note": "note",
+         "decision": {"question": "Ship it?"}, "title": "t"},
+        {"ticket_number": "KAN-10", "board_name": "Kaya", "age_seconds": 400000,
+         "overdue": False, "attention_note": "plain flag", "title": "t2"},
+    ]}
+    patch_client(monkeypatch, FakeClient(result=rows))
+    assert cli.run(["needs-you"]) == 0
+    out = capsys.readouterr().out
+    assert "PAN-7\tPandan\toverdue 2h\tShip it?" in out
+    assert "KAN-10\tKaya\t4d\tplain flag" in out

@@ -5,7 +5,7 @@ description: All 60 Pandan MCP tools, grouped by what they touch, plus the field
 
 # MCP tool reference
 
-60 tools, one per API capability, identical whether you reach them through the [hosted server or
+62 tools, one per API capability, identical whether you reach them through the [hosted server or
 stdio](mcp-setup.md). Names below are unprefixed. Your client namespaces them by whatever name you gave
 the server: on Claude Code's stdio `.mcp.json` with the recommended `pandan` key, `list_cards` is
 `mcp__pandan__list_cards`.
@@ -66,6 +66,13 @@ absence from this surface — and is CLI-only: `pandan workspace member add/rm/l
 | `delete_epic` | Delete it. Its stories are **detached**, not deleted. |
 
 Link a story to an epic with `epic_id` on `create_card` or `update_card`.
+
+## Across projects
+
+| Tool | What it does |
+| --- | --- |
+| `portfolio` | One row per project you can see: counts by column, blocked, needs-you and overdue tallies, the longest-running in-progress card, last activity and `signals` (stale, over WIP, blocked too long, CI failing) each with its reason. Filter by `lifecycle`; tune the four thresholds. |
+| `needs_you` | Everything waiting on a person across every board, most urgent first, with the note or the decision's question and options. Answer with `resolve`. |
 
 ## Dependencies, links and comments
 
@@ -186,7 +193,7 @@ reference does not cost you the other thirty-nine:
 Capped at 100 selectors, and not combinable with `limit`/`cursor` — a truncated page would report
 real cards as unresolved.
 
-## Why 60 tools
+## Why 62 tools
 
 The surface was measured against two alternatives, a consolidated verb set and a single tool that just
 executes the CLI, and kept as it is. The reasoning: resident schema turned out to be the small half of

@@ -237,6 +237,28 @@ you revoke the token, and rows from before labels existed are unchanged. A comme
 starts with `[agent:alex]`. `--json` rows carry `actor_kind` (`human` or `agent`, null on old rows) and
 `actor_agent_label`; comments carry `author_agent_label`.
 
+## Across every project
+
+Two verbs look past a single board, so neither takes `--board`.
+
+```bash
+pandan portfolio                         # one row per project you can see
+pandan portfolio --lifecycle active --lifecycle maintenance
+pandan portfolio --stale-days 30 --wip-limit 8
+pandan needs-you                         # everything waiting on a person, most urgent first
+```
+
+A `portfolio` row is `id`, key, name, lifecycle and then only what is non-zero — `overdue=`,
+`needs-you=`, `blocked=` counts and the codes of any health signals (`stale`, `over_wip`,
+`blocked_too_long`, `ci_failing`) — or `ok`. So a healthy project is a short line and one that needs
+you is visibly longer. `--json` carries the full row, including each signal's reason and the
+cycle running now. The four threshold flags tune the signals for one call (defaults 14 days, 5 in
+progress, 7 days, 3 days). `--lifecycle` takes the flag more than once.
+
+`needs-you` rows read `ref`, board, how long it has waited (prefixed `overdue` when a decision's
+deadline has passed) and the ask: the decision's question, else the note. Answer with
+[`pandan resolve`](writing.md); an answered card drops off the list.
+
 ## Notification inbox
 
 Notifications are per user, not per board, so these commands take no `--board`.

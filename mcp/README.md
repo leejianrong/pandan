@@ -55,6 +55,8 @@ source of truth (API-first, ADR 0005). Milestone 2 slice **V5**; board-scoped in
 | `add_link(card_id, label, url)` | `POST /cards/{id}/links` | — (by card id) |
 | `remove_link(card_id, link_id)` | `DELETE /cards/{id}/links/{link_id}` | — (by card id) |
 | `add_comment(card_id, body)` | `POST /cards/{id}/comments` | — (by card id) |
+| `portfolio(fields?, lifecycle?, stale_days?, wip_limit?, blocked_days?, ci_days?)` | `GET /boards/summary` (wraps in `portfolio`) | — (every board you can see) |
+| `needs_you(fields?)` | `GET /needs-you` (wraps in `needs_you`) | — (every board you can read) |
 | `edit_comment(card_id, comment_id, body)` | `PATCH /cards/{id}/comments/{comment_id}` (own notes only) | — (by card id) |
 | `delete_comment(card_id, comment_id)` | `DELETE /cards/{id}/comments/{comment_id}` (own notes only; permanent) | — (by card id) |
 | `list_comments(card_id, fields?, full?)` | `GET /cards/{id}/comments` (wraps in `comments`) | — (by card id) |
@@ -174,6 +176,8 @@ at 57** (a rename of the frozen surface, not growth; the amendment note above st
 team-named as the historical record of what the count actually was on 2026-09-01).
 **The count moved again 2026-10-12: `edit_comment`/`delete_comment`, 58 → 60** (see [*Amendment: the comment edit/delete
 tools*](../docs/adr/0019-mcp-surface-right-sizing.md#amendment-the-comment-editdelete-tools-2026-10-12)).
+**And once more 2026-12-23: `portfolio`/`needs_you`, 60 → 62** (see [*Amendment: the portfolio and
+needs_you tools*](../docs/adr/0019-mcp-surface-right-sizing.md#amendment-the-portfolio-and-needs_you-tools-2026-12-23-pan-262)).
 Recorded here because the resident-cost headline
 invites the wrong conclusion, and this decision should not be re-litigated from it.
 

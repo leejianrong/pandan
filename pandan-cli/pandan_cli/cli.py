@@ -646,6 +646,12 @@ def _humanize(
         return _with_unresolved("\n".join(lines), result)
     if envelope == "boards":  # list_boards
         return "\n".join(_board_line(b) for b in rows) if rows else "(no boards)"
+    if envelope == "portfolio":  # portfolio
+        return (
+            "\n".join(_portfolio_line(b) for b in rows) if rows else "(no portfolio)"
+        )
+    if envelope == "needs_you":  # needs_you
+        return "\n".join(_needs_you_line(i) for i in rows) if rows else "(no needs_you)"
     if envelope == "epics":  # list_epics
         ambiguous = _ambiguous_keys(rows)
         return (
@@ -1088,6 +1094,48 @@ def _cycle_close_line(result: dict[str, Any]) -> str:
     )
 
 
+def _portfolio_line(board: dict[str, Any]) -> str:
+    """One line per project (PAN-262): id, key, name, lifecycle, then only the counts
+    and signals that are non-zero — so a healthy project is a short line and a project
+    that needs you is visibly longer. Tab-separated like every other row."""
+    bits = [
+        f"{label}={board[key]}"
+        for key, label in (
+            ("overdue_decisions", "overdue"),
+            ("needs_human", "needs-you"),
+            ("blocked", "blocked"),
+        )
+        if board.get(key)
+    ]
+    bits += [str(sig.get("code")) for sig in board.get("signals") or []]
+    return "\t".join(
+        (
+            str(board.get("id", "?")),
+            str(board.get("key") or "-"),
+            _flatten(str(board.get("name", ""))),
+            str(board.get("lifecycle") or "-"),
+            " ".join(bits) or "ok",
+        )
+    )
+
+
+def _needs_you_line(item: dict[str, Any]) -> str:
+    """One line per waiting item: ref, board, how long, the ask (decision question when
+    there is one, else the note, else the title)."""
+    decision = item.get("decision") or {}
+    ask = decision.get("question") or item.get("attention_note") or item.get("title") or ""
+    hours = int(item.get("age_seconds") or 0) // 3600
+    waited = f"{hours}h" if hours < 48 else f"{hours // 24}d"
+    return "\t".join(
+        (
+            str(item.get("ref") or item.get("ticket_number") or "?"),
+            _flatten(str(item.get("board_name", ""))),
+            ("overdue " if item.get("overdue") else "") + waited,
+            _flatten(str(ask)),
+        )
+    )
+
+
 def _pi_line(pi: dict[str, Any]) -> str:
     """One concise line for a planning interval (M8 V57, KAN-978): id, name,
     starts_on, ends_on (tab-separated) — structurally identical to
@@ -1390,6 +1438,8 @@ _LIST_ENVELOPES = (
     "created",
     "updated",
     "boards",
+    "portfolio",
+    "needs_you",
     "epics",
     "labels",
     "views",
@@ -1421,6 +1471,8 @@ _ROW_NOUN = {
     "created": "card",
     "updated": "card",
     "boards": "board",
+    "portfolio": "project",
+    "needs_you": "item",
     "epics": "epic",
     "labels": "label",
     "views": "view",
@@ -1571,6 +1623,8 @@ _SUMMARY_NOUN: dict[str, tuple[str, str]] = {
     "created": ("card", "cards"),
     "updated": ("card", "cards"),
     "boards": ("board", "boards"),
+    "portfolio": ("project", "projects"),
+    "needs_you": ("item waiting on you", "items waiting on you"),
     "epics": ("epic", "epics"),
     "labels": ("label", "labels"),
     "views": ("view", "views"),
@@ -2716,6 +2770,25 @@ def _cmd_board_create(client: PandanClient, config: Config, args: argparse.Names
     return client.create_board(
         args.name, key=args.key, workspace_id=args.workspace, lifecycle=args.lifecycle
     )
+
+
+def _cmd_portfolio(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    kwargs = {
+        key: value
+        for key, value in {
+            "lifecycle": args.lifecycle or None,
+            "stale_days": args.stale_days,
+            "wip_limit": args.wip_limit,
+            "blocked_days": args.blocked_days,
+            "ci_days": args.ci_days,
+        }.items()
+        if value is not None
+    }
+    return client.portfolio(**kwargs)
+
+
+def _cmd_needs_you(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    return client.needs_you()
 
 
 def _cmd_board_get(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
@@ -4181,6 +4254,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="only boards in this lifecycle state (repeatable)",
     )
     p_board_list.set_defaults(func=_cmd_board_list, noun="board")
+
+    p_portfolio = sub.add_parser(
+        "portfolio",
+        parents=[common],
+        help="every project at a glance: attention counts and health signals, one row each",
+    )
+    p_portfolio.add_argument(
+        "--lifecycle", action="append", choices=BOARD_LIFECYCLES,
+        help="only projects in this lifecycle state (repeatable)",
+    )
+    for flag, meta, what in (
+        ("stale-days", "DAYS", "flag active projects quiet for this long (default 14)"),
+        ("wip-limit", "N", "flag more than N in progress (default 5)"),
+        ("blocked-days", "DAYS", "flag a card blocked for this long (default 7)"),
+        ("ci-days", "DAYS", "flag a CI failure within this window (default 3)"),
+    ):
+        p_portfolio.add_argument(
+            f"--{flag}", dest=flag.replace("-", "_"), type=int, metavar=meta, help=what
+        )
+    _add_fields_arg(p_portfolio, "id,name,signals")
+    p_portfolio.set_defaults(func=_cmd_portfolio, noun="project")
+
+    p_needs_you = sub.add_parser(
+        "needs-you",
+        parents=[common],
+        help="everything waiting on you across every board, most urgent first",
+    )
+    _add_fields_arg(p_needs_you, "ref,board_name,age_seconds")
+    p_needs_you.set_defaults(func=_cmd_needs_you, noun="item")
 
     p_board_use = board_sub.add_parser(
         "use",
