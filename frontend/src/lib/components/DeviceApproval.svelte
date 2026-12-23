@@ -151,9 +151,8 @@
           to your Pandan account. Choose what it can access, then approve or deny.
         </p>
         <p class="page-sub">
-          It will connect as an <strong>agent</strong> labelled
-          <strong>{authorizeInfo?.client_name ?? "this app"}</strong>: its activity is marked
-          as an agent’s, and it can never approve on your behalf.
+          It connects as an <strong>agent</strong>, labelled with its own name: its activity
+          is marked as an agent’s, and it can never approve on your behalf.
         </p>
       {/if}
     </div>
