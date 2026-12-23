@@ -492,6 +492,10 @@ def test_authorization_code_exchange_labels_the_minted_token_by_client_name(logi
     listed = alice.get("/api/v1/tokens").json()
     assert len(listed) == 1
     assert listed[0]["client_name"] == "Claude.ai"
+    # ADR 0027: a connected app is always an agent, labelled by the app's name,
+    # and can never hold approve.
+    assert (listed[0]["kind"], listed[0]["label"]) == ("agent", "claude-ai")
+    assert listed[0]["approve"] is False
 
 
 def test_refresh_token_carries_the_client_label_to_the_new_token(login_as, client):
@@ -525,6 +529,7 @@ def test_refresh_token_carries_the_client_label_to_the_new_token(login_as, clien
     listed = alice.get("/api/v1/tokens").json()
     assert len(listed) == 2
     assert {t["client_name"] for t in listed} == {"Claude.ai"}
+    assert {(t["kind"], t["label"]) for t in listed} == {("agent", "claude-ai")}
 
 
 def test_device_flow_and_tokens_ui_pats_have_no_client_name(login_as, client):

@@ -2,7 +2,7 @@
   // Agent personal-access-token management (M3 V9, ADR 0014): create a named
   // token (secret revealed once), see your tokens' metadata, and revoke them.
   import { KeyRound, Link2, Plus, Trash2 } from "lucide-svelte";
-  import { TOKEN_LABEL_RE, type TokenScope } from "../api";
+  import { TOKEN_LABEL_RE, type Column, type TokenScope } from "../api";
   import {
     addToken,
     dismissRevealed,
@@ -18,6 +18,16 @@
   let isAgent = $state(false);
   let label = $state("");
   let labelOk = $derived(!isAgent || TOKEN_LABEL_RE.test(label));
+  // ADR 0027: optionally limit the columns the token may move cards into, and grant
+  // ``approve`` (personal tokens only — never an agent's).
+  const COLUMN_CHOICES: { key: Column; label: string }[] = [
+    { key: "todo", label: "Todo" },
+    { key: "in_progress", label: "In progress" },
+    { key: "done", label: "Done" },
+  ];
+  let limitMoves = $state(false);
+  let moveInto = $state<Column[]>(["todo", "in_progress"]);
+  let approve = $state(false);
   let busy = $state(false);
   let confirmingId = $state<number | null>(null);
   let copied = $state(false);
@@ -27,11 +37,16 @@
     if (!trimmed || busy) return;
     busy = true;
     try {
-      await addToken(trimmed, scope, isAgent ? label : null);
+      await addToken(trimmed, scope, isAgent ? label : null, {
+        ...(scope !== "read" && limitMoves ? { move_into: moveInto } : {}),
+        ...(scope !== "read" && !isAgent && approve ? { approve: true } : {}),
+      });
       name = "";
       scope = "write";
       isAgent = false;
       label = "";
+      limitMoves = false;
+      approve = false;
       adding = false;
     } finally {
       busy = false;
@@ -111,9 +126,45 @@
         <span>Scope</span>
         <select aria-label="Token scope" bind:value={scope}>
           <option value="write">Operator — read &amp; write</option>
+          <option value="write-no-delete">Operator, no delete — can’t remove anything</option>
           <option value="read">Observer — read-only</option>
         </select>
       </label>
+      {#if scope !== "read"}
+        <label class="scope-field agent-field">
+          <input type="checkbox" aria-label="Limit where cards can be moved" bind:checked={limitMoves} />
+          <span>Limit which columns it can move cards into</span>
+        </label>
+        {#if limitMoves}
+          <div class="scope-field">
+            {#each COLUMN_CHOICES as c (c.key)}
+              <label class="agent-field">
+                <input
+                  type="checkbox"
+                  aria-label={`May move into ${c.label}`}
+                  checked={moveInto.includes(c.key)}
+                  onchange={(e) =>
+                    (moveInto = e.currentTarget.checked
+                      ? [...moveInto, c.key]
+                      : moveInto.filter((k) => k !== c.key))}
+                />
+                <span>{c.label}</span>
+              </label>
+            {/each}
+          </div>
+        {/if}
+        <label class="scope-field agent-field">
+          <input
+            type="checkbox"
+            aria-label="Can approve"
+            bind:checked={approve}
+            disabled={isAgent}
+          />
+          <span>
+            Can approve{isAgent ? " (never available to an agent token)" : ""}
+          </span>
+        </label>
+      {/if}
       <label class="scope-field agent-field">
         <input type="checkbox" aria-label="Agent token" bind:checked={isAgent} />
         <span>This token is for an agent</span>
@@ -127,13 +178,15 @@
         />
         <p class="scope-hint">
           Lowercase letters, digits and hyphens. Activity and comments will read
-          “{label || "label"}, for you”.
+          “{label || "label"}, for you”. An agent token expires after 90 days.
         </p>
       {/if}
       <p class="scope-hint">
         {scope === "read"
           ? "Observer tokens can list and read only; any write returns 403."
-          : "Operator tokens have your full board access (create, edit, move, delete)."}
+          : scope === "write-no-delete"
+            ? "Can create, edit and move; every delete returns 403."
+            : "Operator tokens have your full board access (create, edit, move, delete)."}
       </p>
       <div class="row actions">
         <button type="submit" class="primary" disabled={!name.trim() || !labelOk || (isAgent && !label) || busy}>Create</button>
@@ -182,7 +235,13 @@
             {/if}
             <code class="token-prefix">{token.token_prefix}…</code>
             <span class="token-scope" class:read={token.scope === "read"}>
-              {token.scope === "read" ? "observer" : "operator"}
+              {token.scope === "read"
+                ? "observer"
+                : token.scope === "write-no-delete"
+                  ? "operator · no delete"
+                  : "operator"}
+              {#if token.move_into}· moves into {token.move_into.join(", ") || "none"}{/if}
+              {#if token.approve}· can approve{/if}
             </span>
           </div>
           <div class="token-meta">

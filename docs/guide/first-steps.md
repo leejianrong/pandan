@@ -84,6 +84,27 @@ If the token is for an agent, tick **This token is for an agent** and give it a 
 token. From the CLI, `pandan auth login --label alex` mints one through the browser flow, and
 `pandan auth status` shows the label of the token you are using.
 
+### Scope: what a token may do
+
+A token never exceeds its owner. On top of that you can narrow it:
+
+| Setting | Effect |
+|---|---|
+| **Operator** (`write`) | Your full access on the boards you can reach. |
+| **Operator, no delete** (`write-no-delete`) | Creates, edits and moves, but every `DELETE` is refused. |
+| **Observer** (`read`) | Reads only. |
+| **Move into** | Limits the columns the token may move cards into (and create or `dispatch` into). `["todo","in_progress"]` keeps an agent from marking work `done`. |
+| **Can approve** | Personal tokens only. Never available to an agent token. |
+
+A refusal is a `403` whose body is structured, so an agent can tell it apart from other failures:
+`{"detail": {"code": "delete_not_permitted", "message": "…", "scope": "cards:delete"}}` (the codes are
+`delete_not_permitted` and `move_not_permitted`). The CLI prints the message and the code.
+
+Agent tokens expire after **90 days** unless you set another date (or none) when you create them.
+A token minted for a connected app through OAuth, such as Claude.ai, is always an agent token labelled
+with the app's name, and the consent screen says so. `pandan auth login --scope write-no-delete` mints
+the no-delete preset from the CLI.
+
 ## Save the token
 
 Pipe it in. Never type it as an argument.

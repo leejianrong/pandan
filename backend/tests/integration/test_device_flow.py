@@ -368,3 +368,20 @@ def test_device_login_without_a_label_stays_personal(login_as, client):
 
 def test_device_code_rejects_a_malformed_label(client):
     assert client.post(DEVICE_CODE, json={"label": "Not A Slug"}).status_code == 422
+
+
+def test_device_agent_token_defaults_to_90_days_and_preset_scope_round_trips(login_as, client):
+    from datetime import datetime, timedelta, timezone
+
+    alice = login_as(*ALICE)
+    alice_id = alice.get("/users/me").json()["id"]
+    body = {"label": "alex", "scope": "write-no-delete"}
+    device_code = client.post(DEVICE_CODE, json=body).json()["device_code"]
+    _resolve(client, alice_id, "approved", device_code=device_code)
+    token = client.post(DEVICE_TOKEN, json={"device_code": device_code}).json()["token"]
+
+    listed = alice.get("/api/v1/tokens").json()
+    mine = next(t for t in listed if token.startswith(t["token_prefix"]))
+    assert mine["scope"] == "write-no-delete"
+    delta = datetime.fromisoformat(mine["expires_at"]) - datetime.now(timezone.utc)
+    assert timedelta(days=89) < delta <= timedelta(days=90)

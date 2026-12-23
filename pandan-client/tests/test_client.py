@@ -1225,6 +1225,16 @@ def test_plain_string_detail_is_unchanged():
     assert excinfo.value.detail == "card not found"
 
 
+def test_structured_scope_refusal_reads_as_message_and_code():
+    """ADR 0027: a token-scope 403 carries ``{code, message, scope}``; the error text
+    is the message plus the stable code, not ``str(dict)``."""
+    body = {"detail": {"code": "delete_not_permitted", "message": "no deleting", "scope": "x"}}
+    handler, _ = capture(httpx.Response(403, json=body))
+    with pytest.raises(PandanApiError) as excinfo:
+        make_client(handler).get_card(1)
+    assert excinfo.value.detail == "no deleting [delete_not_permitted]"
+
+
 # --- cold-start timeout + single retry (KAN-25) ----------------------------
 
 

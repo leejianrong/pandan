@@ -122,9 +122,36 @@ def _resolve_pat(db: Session, raw: str) -> User | None:
         user._pat_id = pat.id
         user._pat_kind = pat.kind
         user._pat_label = pat.label
+        user._pat_move_into = frozenset(pat.move_into) if pat.move_into is not None else None
         if board_ids:
             user._pat_board_ids = frozenset(board_ids)
     return user
+
+
+def scope_denied(code: str, message: str, scope: str) -> HTTPException:
+    """A structured ``403`` for a token-scope refusal (ADR 0027).
+
+    ``detail`` is an object, not a string, so an agent can tell "this token is not
+    allowed" from "a human must approve" (ADR 0028) without parsing prose: ``code`` is
+    the stable machine-readable reason, ``scope`` the capability that was missing."""
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={"code": code, "message": message, "scope": scope},
+    )
+
+
+def enforce_move_into(principal: User, column: str) -> None:
+    """Refuse moving (or creating) a card into ``column`` for a token limited by
+    ``move_into`` (ADR 0027). A cookie session, an unrestricted token and a token
+    with no ``move_into`` pass untouched."""
+    allowed = getattr(principal, "_pat_move_into", None)
+    if allowed is not None and column not in allowed:
+        listed = ", ".join(sorted(allowed)) or "none"
+        raise scope_denied(
+            "move_not_permitted",
+            f"this token may only move cards into: {listed}",
+            "cards:move",
+        )
 
 
 def get_principal(
@@ -169,6 +196,16 @@ def get_principal(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="this token is read-only (observer scope); writes are not permitted",
+        )
+    # ``write-no-delete`` (ADR 0027): every write but DELETE.
+    if (
+        getattr(principal, "_pat_scope", None) == "write-no-delete"
+        and request.method == "DELETE"
+    ):
+        raise scope_denied(
+            "delete_not_permitted",
+            "this token cannot delete (write-no-delete scope)",
+            "cards:delete",
         )
     request.state.principal_id = principal.id
     return principal

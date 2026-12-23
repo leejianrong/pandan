@@ -17,6 +17,8 @@ Every route is **per-user**: it requires an authenticated ``User`` principal
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,6 +30,10 @@ from ..schemas import TokenCreate, TokenCreated, TokenRead
 from ..tokens import generate_token
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
+
+# ADR 0027 decision 5: an agent token expires after 90 days unless the caller says
+# otherwise (an explicit ``expires_at``, or an explicit ``null`` for no expiry).
+AGENT_TOKEN_DEFAULT_TTL = timedelta(days=90)
 
 
 @router.get("", response_model=list[TokenRead])
@@ -51,15 +57,20 @@ def create_token(
     user: User = Depends(require_user),
 ) -> TokenCreated:
     raw, prefix, token_hash = generate_token()
+    expires_at = payload.expires_at
+    if payload.kind.value == "agent" and "expires_at" not in payload.model_fields_set:
+        expires_at = datetime.now(timezone.utc) + AGENT_TOKEN_DEFAULT_TTL
     pat = PersonalAccessToken(
         user_id=user.id,
         name=payload.name,
         token_hash=token_hash,
         token_prefix=prefix,
         scope=payload.scope.value,
-        expires_at=payload.expires_at,
+        expires_at=expires_at,
         kind=payload.kind.value,
         label=payload.label,
+        move_into=[c.value for c in payload.move_into] if payload.move_into is not None else None,
+        can_approve=payload.approve,
     )
     db.add(pat)
     db.commit()
@@ -75,6 +86,8 @@ def create_token(
         expires_at=pat.expires_at,
         kind=pat.kind,
         label=pat.label,
+        move_into=pat.move_into,
+        approve=pat.can_approve,
         token=raw,
     )
 

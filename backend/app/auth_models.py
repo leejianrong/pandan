@@ -24,12 +24,14 @@ from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyBaseAccessTokenTa
 from fastapi_users_db_sqlalchemy.generics import GUID
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -86,7 +88,15 @@ class PersonalAccessToken(Base):
     # enum) so a future scope needs no ``ALTER TYPE`` (mirrors ``card.column``).
     __table_args__ = (
         CheckConstraint(
-            "scope IN ('read', 'write')", name="ck_personal_access_token_scope"
+            "scope IN ('read', 'write', 'write-no-delete')",
+            name="ck_personal_access_token_scope",
+        ),
+        # ADR 0027: ``approve`` is never grantable to an agent token — a hard rule at
+        # the database, not a default, because an agent that can approve its own
+        # request defeats ADR 0028.
+        CheckConstraint(
+            "NOT can_approve OR kind = 'personal'",
+            name="ck_personal_access_token_approve_personal_only",
         ),
         # ADR 0027: a token is a person's own credential or a labelled agent's.
         CheckConstraint(
@@ -127,6 +137,13 @@ class PersonalAccessToken(Base):
         String(16), nullable=False, server_default="personal"
     )
     label: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # ADR 0027 fine-grained scopes on top of the ``scope`` preset. ``move_into``
+    # limits which columns the token may move or create cards into (NULL = any;
+    # an empty list = none); ``can_approve`` is the ``approve`` scope, personal only.
+    move_into: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)), nullable=True)
+    can_approve: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # Stamped on each successful auth (a "last used" signal for the UI/audit).
     last_used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -211,7 +228,7 @@ class DeviceAuthorization(Base):
             name="ck_device_authorization_status",
         ),
         CheckConstraint(
-            "requested_scope IN ('read', 'write')",
+            "requested_scope IN ('read', 'write', 'write-no-delete')",
             name="ck_device_authorization_requested_scope",
         ),
         CheckConstraint(

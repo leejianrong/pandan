@@ -55,6 +55,8 @@ test("approve an authorization_code request from an OAuth client redirect", asyn
   await page.goto(consentScreenUrl(clientId, challenge));
   await expect(page.getByRole("heading", { name: "Connect an application" })).toBeVisible();
   await expect(page.getByText("E2E Test Client")).toBeVisible();
+  // ADR 0027: the consent screen says a connected app is an agent that can't approve.
+  await expect(page.getByText("never approve on your behalf", { exact: false })).toBeVisible();
 
   // Approving is a real top-level navigation away from the SPA, back to the
   // (fake) requesting app's redirect_uri — nothing actually listens there, so

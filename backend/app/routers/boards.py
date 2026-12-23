@@ -47,7 +47,7 @@ from sqlalchemy.orm import Session
 
 from ..activity import record_activity
 from ..auth_models import User
-from ..authz import Access, authorize_board, get_principal, visible_board_ids
+from ..authz import Access, authorize_board, enforce_move_into, get_principal, visible_board_ids
 from ..board_keys import allocate_board_key
 from ..board_seq import card_ref
 from ..db import get_db
@@ -484,6 +484,8 @@ def dispatch_card(
     it mutates.
     """
     authorize_board(db, principal, board_id, Access.WRITE)
+    # Dispatch claims into in_progress, which is a move (ADR 0027 `move_into`).
+    enforce_move_into(principal, ColumnEnum.in_progress.value)
     req = payload or DispatchRequest()
     card = select_next_ready_card(
         db,
