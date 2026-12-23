@@ -5680,3 +5680,26 @@ def test_retired_board_notice_names_the_fix_and_shows_once_a_day(tmp_path, monke
     config._warn_retired("board_id", "config file")
     assert "pandan config unset board_id" in capsys.readouterr().err
 
+
+
+# --- agent attribution rendering (ADR 0027, PAN-225) -------------------------
+
+
+def test_activity_row_for_an_agent_reads_label_for_owner():
+    row = {
+        "ts": "2026-12-23T00:00:00Z",
+        "actor_label": "you@example.test",
+        "actor_agent_label": "alex",
+        "action": "created",
+        "summary": "created KAN-1: x",
+    }
+    assert cli._activity_line(row).split("\t")[1] == "alex, for you@example.test"
+    human = {**row, "actor_agent_label": None}
+    assert cli._activity_line(human).split("\t")[1] == "you@example.test"
+
+
+def test_comment_line_marks_an_agents_note_and_keeps_three_columns():
+    base = {"id": 3, "created_at": "2026-12-23T00:00:00Z", "body": "done"}
+    agent = cli._comment_line({**base, "author_agent_label": "alex"}).split("\t")
+    assert agent == ["3", "2026-12-23T00:00:00Z", "[agent:alex] done"]
+    assert cli._comment_line(base).split("\t")[2] == "done"

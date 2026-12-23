@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { Ban, Link as LinkIcon, Plus, Trash2, X } from "lucide-svelte";
+  import AgentChip from "./AgentChip.svelte";
   import {
     addComment,
     deleteComment,
@@ -469,6 +470,9 @@
                       <span class="avatar-sm" aria-hidden="true">{initialOf(c.author_id)}</span>
                       <div class="comment-body-wrap">
                         <div class="comment-meta">
+                          {#if c.author_agent_label}
+                            <span>{c.author_agent_label}</span><AgentChip />
+                          {/if}
                           <time datetime={c.created_at}>{formatWhen(c.created_at)}</time>
                           {#if ownComment(c)}
                             <button

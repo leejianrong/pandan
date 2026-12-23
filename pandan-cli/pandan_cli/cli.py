@@ -1102,11 +1102,17 @@ def _activity_line(row: dict[str, Any]) -> str:
 
     ``summary`` is a server-composed sentence that **embeds the card's title**
     (``created KAN-3: Fix login``) and ``actor_label`` a denormalised human handle, so
-    both are free text and both are flattened — one activity row, one line (KAN-485)."""
+    both are free text and both are flattened — one activity row, one line (KAN-485).
+
+    An agent-token row (ADR 0027) reads ``<agent label>, for <owner>`` in the same
+    column, so the column count and positions never change."""
+    actor = _flatten(str(row.get("actor_label") or "-"))
+    if row.get("actor_agent_label"):
+        actor = f"{_flatten(str(row['actor_agent_label']))}, for {actor}"
     return "\t".join(
         (
             str(row.get("ts", "")),
-            _flatten(str(row.get("actor_label") or "-")),
+            actor,
             str(row.get("action", "")),
             _flatten(str(row.get("summary", ""))),
         )
@@ -1296,11 +1302,16 @@ def _comment_line(comment: dict[str, Any], *, limit: int = DEFAULT_MAX_TEXT_CHAR
     mis-associated ids with bodies. V45's truncation bounded that spill without ending
     it: 500 characters of prose with two newlines in it is still three lines. Flatten
     first so the hint lands on this row rather than on a fragment of it."""
+    body = _truncate_inline(_flatten(str(comment.get("body", ""))), limit)
+    if comment.get("author_agent_label"):
+        # ADR 0027: mark an agent's note inside the body cell, so the three-column
+        # shape (`cut -f3` is always the text) holds for mixed lists.
+        body = f"[agent:{_flatten(str(comment['author_agent_label']))}] {body}"
     return "\t".join(
         (
             str(comment.get("id", "?")),
             str(comment.get("created_at", "")),
-            _truncate_inline(_flatten(str(comment.get("body", ""))), limit),
+            body,
         )
     )
 

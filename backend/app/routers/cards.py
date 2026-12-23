@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, case, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
-from ..activity import record_activity
+from ..activity import acting_token, record_activity
 from ..auth_models import User
 from ..authz import Access, authorize_board, get_principal, visible_board_ids
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
@@ -1577,7 +1577,14 @@ def add_comment(
     exist; owner-gated on the card's board."""
     card = _get_or_404(db, card_id)
     authorize_board(db, principal, card.board_id, Access.WRITE)
-    comment = CardComment(card_id=card.id, author_id=principal.id, body=payload.body)
+    acting = acting_token(principal)
+    comment = CardComment(
+        card_id=card.id,
+        author_id=principal.id,
+        author_token_id=acting["token_id"],
+        author_agent_label=acting["agent_label"],
+        body=payload.body,
+    )
     db.add(comment)
     db.commit()
     db.refresh(comment)

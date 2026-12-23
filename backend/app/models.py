@@ -558,6 +558,12 @@ class CardComment(Base):
     author_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID, ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
+    # ADR 0027: the token that wrote it, and its agent label copied at write time so a
+    # revoked token (SET NULL) still reads correctly. NULL label = a human wrote it.
+    author_token_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("personal_access_token.id", ondelete="SET NULL"), nullable=True
+    )
+    author_agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -786,6 +792,10 @@ class Activity(Base):
             name="ck_activity_entity_type",
         ),
         CheckConstraint(
+            "actor_kind IS NULL OR actor_kind IN ('human', 'agent')",
+            name="ck_activity_actor_kind",
+        ),
+        CheckConstraint(
             "action IN ('created', 'updated', 'deleted', 'moved', 'restored', "
             "'attention', 'resolved', 'purged')",
             name="ck_activity_action",
@@ -807,6 +817,15 @@ class Activity(Base):
     # Denormalised human handle for the actor (email / assignee string), so the feed
     # reads without a user join and survives the user's deletion.
     actor_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # ADR 0027: which token acted. ``actor_kind`` is ``human`` (a cookie session or a
+    # personal token) or ``agent``; NULL on rows written before it. The agent label is
+    # copied here so history survives the token's revocation (``actor_token_id`` is
+    # SET NULL). Rendered as "<agent label>, for <actor_label>".
+    actor_token_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("personal_access_token.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    actor_agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     entity_type: Mapped[str] = mapped_column(String(16), nullable=False)
     # The affected card/epic/board id. NOT an FK — the entity may already be deleted.
     entity_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
