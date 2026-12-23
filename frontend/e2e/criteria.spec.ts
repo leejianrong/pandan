@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { cardInColumn, cleanupE2eBoards, createCard, openFreshBoard, uniqueTitle } from "./helpers";
+
+// PAN-265 / PAN-266: acceptance criteria are marked from the card modal and show a
+// progress count on the card face; the risk tier shows on the face when not normal.
+test.afterAll(() => cleanupE2eBoards());
+
+test("criteria can be added and marked, and the card face shows progress and risk", async ({
+  page,
+}) => {
+  const boardName = await openFreshBoard(page);
+  const title = uniqueTitle("criteria");
+  await createCard(page, "Todo", title);
+  const boards = await (await page.request.get("/api/v1/boards")).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+  const list = await (await page.request.get(`/api/v1/cards?board_id=${board.id}`)).json();
+  const card = (list.cards ?? list).find((c: { title: string }) => c.title === title);
+  await page.request.patch(`/api/v1/cards/${card.id}`, {
+    data: { risk: "high", acceptance: [{ text: "it works" }, { text: "it is documented" }] },
+  });
+
+  await page.reload();
+  const face = cardInColumn(page, "Todo", title);
+  await expect(face.locator(".risk-badge")).toContainText("high");
+  await expect(face.locator(".criteria-badge")).toContainText("0/2");
+
+  await page.getByRole("button", { name: new RegExp(`^Open .*${title}`) }).click();
+  const panel = page.getByRole("region", { name: "Acceptance criteria" });
+  await panel.getByRole("group", { name: "Mark: it works" }).getByRole("button", { name: "pass" }).click();
+  await expect(panel).toContainText("(1/2 passed)");
+
+  await panel.getByLabel("New criterion").fill("it is fast");
+  await panel.getByLabel("New criterion").press("Enter");
+  await expect(panel.locator("li")).toHaveCount(3);
+  // Enter added a criterion; it must not have saved/closed the card modal.
+  await expect(panel).toBeVisible();
+
+  const after = await (await page.request.get(`/api/v1/cards/${card.id}`)).json();
+  expect(after.acceptance.map((c: { status: string }) => c.status)).toEqual([
+    "pass",
+    "untested",
+    "untested",
+  ]);
+});

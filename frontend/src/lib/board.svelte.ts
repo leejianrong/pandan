@@ -31,6 +31,8 @@ import {
   updateBoard,
   type BoardLifecycle,
   updateCard,
+  markCriterion,
+  type CriterionStatus,
   updateEpic,
   type Board,
   type Card,
@@ -318,6 +320,22 @@ export async function addCard(payload: CardCreate): Promise<void> {
 
 export async function editCard(id: number, payload: CardUpdate): Promise<void> {
   await updateCard(id, payload);
+  await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
+}
+
+// Mark one acceptance criterion, or append a new one (PAN-265).
+export async function markAcceptance(
+  cardId: number,
+  itemId: number,
+  status: CriterionStatus,
+): Promise<void> {
+  await markCriterion(cardId, itemId, status);
+  await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
+}
+
+export async function addAcceptance(card: Card, text: string): Promise<void> {
+  const kept = (card.acceptance ?? []).map((c) => ({ id: c.id, text: c.text, status: c.status }));
+  await updateCard(card.id, { acceptance: [...kept, { text }] });
   await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
 }
 

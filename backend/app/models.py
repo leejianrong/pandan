@@ -116,6 +116,10 @@ class Board(Base):
     lifecycle: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="active"
     )
+    # The risk tier a new card on this board starts at (PAN-266). ``normal`` unless set.
+    default_risk: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="normal"
+    )
     # FK → user.id (a UUID). ON DELETE SET NULL: deleting a user unclaims their
     # boards rather than cascading away the boards + all their cards.
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -216,6 +220,10 @@ class Board(Base):
         CheckConstraint(
             "lifecycle IN ('active', 'maintenance', 'incubating', 'paused', 'archived')",
             name="ck_board_lifecycle",
+        ),
+        CheckConstraint(
+            "default_risk IN ('low', 'normal', 'high')",
+            name="ck_board_default_risk",
         ),
     )
 
@@ -645,6 +653,11 @@ class Card(Base):
             "priority IN ('none', 'low', 'medium', 'high', 'urgent')",
             name="ck_card_priority",
         ),
+        # Risk tier (PAN-266) — same pattern; decides how much verification a card needs.
+        CheckConstraint(
+            "risk IN ('low', 'normal', 'high')",
+            name="ck_card_risk",
+        ),
         # GIN index over the full-text ``search_vector`` (M5 V15, KAN-248). The DDL
         # lives in ``0017_card_search_vector``; this declaration must mirror it
         # (name + ``postgresql_using='gin'``) so autogenerate sees no drift (KAN-307).
@@ -701,6 +714,17 @@ class Card(Base):
     priority: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default=text("'none'")
     )
+    # Risk tier (PAN-266): low | normal | high. A varchar + ``ck_card_risk``. A new card
+    # with no explicit risk takes its board's ``default_risk``; existing rows are ``normal``.
+    risk: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default=text("'normal'")
+    )
+    # Acceptance criteria (PAN-265): an ordered list of
+    # ``{"id": int, "text": str, "status": "untested"|"pass"|"fail"}``. Portable JSON like
+    # ``decision`` — a small structured payload read and written whole with its card, so a
+    # side table would add a join to every card read for no query we run. ``id`` is stable
+    # within the card (never reused), so a reviewer's mark survives a reorder.
+    acceptance: Mapped[list | None] = mapped_column(JSON, nullable=True)
     # Optional due date (M5 V11). NULL = no due date. The *overdue* signal
     # (due_date < now AND not done) is derived in the query API, not stored.
     due_date: Mapped[datetime | None] = mapped_column(

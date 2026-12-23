@@ -17,6 +17,8 @@ positional arguments:
                   call
     needs-human   flag a card as needing a human
     resolve       clear a card's needs-human flag
+    criterion     mark one of a card's acceptance criteria pass / fail /
+                  untested
     metrics       derived flow metrics for a board (throughput / cycle time /
                   aging / by-assignee)
     activity      a board's activity feed, newest-first (filter by --actor /

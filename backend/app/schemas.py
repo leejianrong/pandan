@@ -111,6 +111,60 @@ class PriorityEnum(str, Enum):
     urgent = "urgent"
 
 
+class RiskEnum(str, Enum):
+    """Card risk tier (PAN-266): how much verification a card needs. Mirrors
+    ``ck_card_risk`` / ``ck_board_default_risk`` (models) and ``Risk`` (api.ts)."""
+
+    low = "low"
+    normal = "normal"
+    high = "high"
+
+
+class CriterionStatus(str, Enum):
+    untested = "untested"
+    passed = "pass"
+    failed = "fail"
+
+
+MAX_CRITERIA = 50
+MAX_CRITERION_LEN = 500
+
+
+class CriterionInput(BaseModel):
+    """One acceptance criterion as written by a client (PAN-265). ``id`` is omitted for
+    a new item (the server assigns it) and echoed back to keep a mark on an existing one
+    through an edit; ``status`` defaults to untested."""
+
+    id: int | None = None
+    text: Annotated[str, Field(min_length=1, max_length=MAX_CRITERION_LEN)]
+    status: CriterionStatus = CriterionStatus.untested
+
+    @field_validator("text")
+    @classmethod
+    def text_non_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("criterion text must not be empty")
+        return v.strip()
+
+
+class CriterionRead(BaseModel):
+    id: int
+    text: str
+    status: CriterionStatus
+
+
+class CriterionMark(BaseModel):
+    status: CriterionStatus
+
+
+class AcceptanceProgress(BaseModel):
+    """The count a card face shows (PAN-265): ``passed`` of ``total``, plus how many failed."""
+
+    total: int
+    passed: int
+    failed: int
+
+
 STORY_POINTS = {1, 2, 3, 5, 8, 13}
 
 
@@ -134,6 +188,10 @@ class CardCreate(BaseModel):
     # is optional. ``label_ids`` attaches board-scoped labels — each id must belong
     # to the card's board (checked in the router, 422 otherwise). Omitted → no labels.
     priority: PriorityEnum = PriorityEnum.none
+    # Risk tier (PAN-266). Omitted → the board's ``default_risk``.
+    risk: RiskEnum | None = None
+    # Acceptance criteria (PAN-265), in order. Omitted → none.
+    acceptance: Annotated[list[CriterionInput] | None, Field(max_length=MAX_CRITERIA)] = None
     due_date: datetime | None = None
     label_ids: Annotated[list[int] | None, Field(max_length=MAX_LABEL_IDS)] = None
     # Deliberately-parked flag (M8 V56, KAN-977) — distinguishes a card someone
@@ -179,6 +237,12 @@ class CardUpdate(BaseModel):
     # **replaces** the card's label set (``[]`` clears them). Each label id must
     # belong to the card's board (checked in the router, 422 otherwise).
     priority: PriorityEnum | None = None
+    # PAN-266. A NOT NULL column: omit to leave alone; an explicit null is a 422.
+    risk: RiskEnum | None = None
+    # PAN-265. **Replaces** the whole list (``[]`` clears it); items that echo an existing
+    # ``id`` keep their identity. To mark one item without racing a whole-list write, use
+    # ``POST /cards/{id}/acceptance/{item_id}``. Explicit null is a 422.
+    acceptance: Annotated[list[CriterionInput] | None, Field(max_length=MAX_CRITERIA)] = None
     due_date: datetime | None = None
     label_ids: Annotated[list[int] | None, Field(max_length=MAX_LABEL_IDS)] = None
     # Mark/unmark deliberately parked (M8 V56, KAN-977). Unlike epic_id/cycle_id,
@@ -194,6 +258,13 @@ class CardUpdate(BaseModel):
     def title_non_empty(cls, v: str | None) -> str | None:
         if v is not None and not v.strip():
             raise ValueError("title must not be empty")
+        return v
+
+    @field_validator("risk", "acceptance")
+    @classmethod
+    def not_null(cls, v):
+        if v is None:
+            raise ValueError("must not be null; omit the field to leave it unchanged")
         return v
 
     @field_validator("parked")
@@ -540,6 +611,10 @@ class CardRead(BaseModel):
     # ``labels`` is populated by the router from the card_label join (not an ORM
     # column), mirroring ``links`` — empty when the card has none.
     priority: PriorityEnum
+    risk: RiskEnum = RiskEnum.normal
+    acceptance: list[CriterionRead] = []
+    # Computed by the router; null when the card has no criteria.
+    acceptance_progress: AcceptanceProgress | None = None
     due_date: datetime | None
     # Needs-human handoff flag (M5 V13, KAN-246). ``needs_human`` is the boolean
     # flag an agent raises when a card needs a human; ``attention_note`` is the
@@ -558,6 +633,16 @@ class CardRead(BaseModel):
     # one, and ids of cards this one blocks. Empty when there are none.
     blocked_by: list[int] = []
     blocks: list[int] = []
+
+    @model_validator(mode="after")
+    def _acceptance_progress(self) -> "CardRead":
+        if self.acceptance and self.acceptance_progress is None:
+            self.acceptance_progress = AcceptanceProgress(
+                total=len(self.acceptance),
+                passed=sum(c.status == CriterionStatus.passed for c in self.acceptance),
+                failed=sum(c.status == CriterionStatus.failed for c in self.acceptance),
+            )
+        return self
     # Derived ready/blocked signal (KAN-29): True when this card has >=1 blocker
     # that is not yet in the ``done`` column — i.e. it is *not* actionable. A card
     # with no blockers, or whose every blocker is done, is ``blocked = False``
@@ -781,6 +866,7 @@ class BoardUpdate(BaseModel):
     name: Annotated[str | None, Field(max_length=MAX_NAME_LEN)] = None
     key: Annotated[str | None, Field(max_length=MAX_BOARD_KEY_LEN)] = None
     lifecycle: BoardLifecycle | None = None
+    default_risk: RiskEnum | None = None
     autosync_enabled: bool | None = None
     autosync_advance_to_done: bool | None = None
     outbound_webhook_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
@@ -797,9 +883,9 @@ class BoardUpdate(BaseModel):
             raise ValueError("name must not be empty")
         return v
 
-    @field_validator("lifecycle")
+    @field_validator("lifecycle", "default_risk")
     @classmethod
-    def lifecycle_not_null(cls, v: BoardLifecycle | None) -> BoardLifecycle | None:
+    def lifecycle_not_null(cls, v):
         # Unlike the webhook fields, a board always has a lifecycle: omit it to leave
         # it alone, but an explicit null is a mistake, not a clear.
         if v is None:
@@ -891,6 +977,8 @@ class BoardRead(BaseModel):
     key: str
     # PAN-257: active | maintenance | incubating | paused | archived.
     lifecycle: BoardLifecycle = BoardLifecycle.active
+    # PAN-266: the risk tier a new card here starts at.
+    default_risk: RiskEnum = RiskEnum.normal
     # The owning user (UUID), or null for an unclaimed board (e.g. the migrated
     # default board). Server-enforced ownership checks arrive in V8.
     owner_id: uuid.UUID | None

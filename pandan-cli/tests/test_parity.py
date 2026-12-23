@@ -329,6 +329,13 @@ CLI_ONLY: dict[tuple[str, ...], str] = {
         "(\"cycle\", \"update\")'s own reasoning one level up."
     ),
     ("pi", "delete"): "reason 2 (M8 V57, KAN-978) — see (\"pi\", \"create\")",
+    ("criterion",): (
+        "reason 2 (PAN-265): `POST /cards/{id}/acceptance/{item}` IS a board API call, so "
+        "this is a declined tool and not a missing one. The MCP surface marks a criterion "
+        "through `update_card`'s `acceptance` argument (echo the item's id, change its "
+        "status), which needs no tool of its own. ADR 0019 freezes the surface — "
+        "re-opening this is an amendment, not an edit here."
+    ),
     ("config", "set"): "local config file",
     ("config", "unset"): "local config file (issue #277)",
     ("config", "show"): "local config file",
