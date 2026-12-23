@@ -35,6 +35,7 @@ from .routers import (
     labels,
     me,
     members,
+    needs_you,
     notifications,
     oauth_authorize,
     oauth_register,
@@ -218,6 +219,7 @@ app.include_router(workspace_members.router, prefix="/api/v1")
 # principal and returns its id + email, so a bearer holder can finally ask who it
 # is — fastapi-users' /users/me below is cookie-only.
 app.include_router(me.router, prefix="/api/v1")
+app.include_router(needs_you.router, prefix="/api/v1")  # PAN-259: cross-board needs-you
 # GitHub webhook receiver (KAN-42): standalone — auth is the HMAC signature, NOT
 # the cookie/PAT principal resolver, so it is intentionally not owner-gated.
 app.include_router(webhooks.router, prefix="/api/v1")

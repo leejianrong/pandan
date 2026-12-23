@@ -537,6 +537,28 @@ export async function resolveCard(
   return res.json();
 }
 
+// One row of the cross-board "needs you" list (PAN-259).
+export interface NeedsYouItem {
+  card_id: number;
+  ticket_number: string;
+  ref: string | null;
+  title: string;
+  board_id: number;
+  board_name: string;
+  priority: string;
+  attention_note: string | null;
+  decision: Decision | null;
+  flagged_at: string;
+  age_seconds: number;
+  overdue: boolean;
+}
+
+export async function listNeedsYou(): Promise<NeedsYouItem[]> {
+  const res = await fetch(`${API}/needs-you`);
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
 export async function listEpics(boardId?: number): Promise<Epic[]> {
   const qs = boardId != null ? `?board_id=${boardId}` : "";
   const res = await fetch(`${API}/epics${qs}`);
