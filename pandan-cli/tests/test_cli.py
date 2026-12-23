@@ -3166,7 +3166,11 @@ def test_comment_add_human_output(monkeypatch, env, capsys):
         ),
     )
     assert cli.run(["comment", "add", "7", "--body", "looks good"]) == 0
-    assert "looks good" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "looks good" in out
+    # PAN-231: an agent must be able to tell the post landed from stdout alone, so the
+    # new note's id leads the row, ahead of the trailing `help:` hint.
+    assert out.splitlines()[0].startswith("1\t")
 
 
 def test_comment_edit_maps_args(monkeypatch, env):
