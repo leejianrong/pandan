@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Hand, KeyRound, Keyboard, LogOut, Menu, Moon, Search, Settings, Sun, UsersRound } from "lucide-svelte";
+  import { Briefcase, Hand, KeyRound, Keyboard, LogOut, Menu, Moon, Search, Settings, Sun, UsersRound } from "lucide-svelte";
   import Activity from "./lib/components/Activity.svelte";
   import Backlog from "./lib/components/Backlog.svelte";
   import Board from "./lib/components/Board.svelte";
@@ -15,6 +15,7 @@
   import DeviceApproval from "./lib/components/DeviceApproval.svelte";
   import NavRail from "./lib/components/NavRail.svelte";
   import type { RailView } from "./lib/components/NavRail.svelte";
+  import Portfolio from "./lib/components/Portfolio.svelte";
   import NeedsYou from "./lib/components/NeedsYou.svelte";
   import Tokens from "./lib/components/Tokens.svelte";
   import Members from "./lib/components/Members.svelte";
@@ -45,6 +46,7 @@
     | "activity"
     | "tokens"
     | "needs-you"
+    | "portfolio"
     | "members"
     | "workspaces"
     | "trash"
@@ -195,6 +197,7 @@
   // (danger). Replaces the always-on inline email + logout icon that used to
   // crowd the top bar.
   const avatarMenuItems: MenuItem[] = [
+    { label: "Portfolio", icon: Briefcase, onSelect: () => show("portfolio") },
     { label: "Needs you", icon: Hand, onSelect: () => show("needs-you") },
     { label: "Tokens", icon: KeyRound, onSelect: () => show("tokens") },
     { label: "Workspaces", icon: UsersRound, onSelect: () => show("workspaces") },
@@ -310,6 +313,8 @@
         <Backlog />
       {:else if view === "activity"}
         <Activity />
+      {:else if view === "portfolio"}
+        <Portfolio navigate={() => show("board")} />
       {:else if view === "needs-you"}
         <NeedsYou />
       {:else if view === "tokens"}

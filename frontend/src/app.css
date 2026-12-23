@@ -3472,3 +3472,66 @@ button.primary:disabled {
   font-size: 0.8em;
   font-weight: 600;
 }
+
+/* Portfolio view (PAN-260). */
+.portfolio-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin: 0.5rem 0 1rem;
+}
+.portfolio-filter {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  text-transform: capitalize;
+}
+.portfolio-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.portfolio-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 2fr) 3fr auto minmax(10rem, 1.5fr);
+  gap: 0.8rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+}
+.portfolio-key,
+.portfolio-meta,
+.portfolio-counts,
+.portfolio-life {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.portfolio-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.portfolio-flag {
+  font-size: 0.8em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, currentColor);
+}
+.portfolio-flag.warn {
+  font-weight: 600;
+}
+.portfolio-flag.danger {
+  color: var(--danger, #b3261e);
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .portfolio-row {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}
