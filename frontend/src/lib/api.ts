@@ -41,6 +41,9 @@ export interface Card {
   // flagged the card for a human; `attention_note` is the optional ask it left.
   needs_human: boolean;
   attention_note: string | null;
+  // PAN-270: when it was flagged, and the structured decision riding the flag.
+  needs_human_at?: string | null;
+  decision?: Decision | null;
   // Deliberately-parked flag (M8 V56, KAN-977) — distinct from the backlog itself,
   // which is derived (no cycle assigned) rather than stored.
   parked: boolean;
@@ -506,8 +509,30 @@ export async function needsHuman(cardId: number, attentionNote?: string | null):
   return res.json();
 }
 
-export async function resolveCard(cardId: number): Promise<Card> {
-  const res = await fetch(`${API}/cards/${cardId}/resolve`, { method: "POST" });
+// A structured ask riding the needs-human flag (PAN-270), pending or answered.
+export interface Decision {
+  status: "pending" | "answered";
+  question: string;
+  options: string[];
+  recommendation: string | null;
+  deadline: string | null;
+  consequence: string | null;
+  answer: string | null;
+  answer_note: string | null;
+  answered_by: string | null;
+  answered_at: string | null;
+}
+
+// Clear the flag; for a pending decision, `answer` must be one of its options.
+export async function resolveCard(
+  cardId: number,
+  payload: { answer?: string; note?: string } = {},
+): Promise<Card> {
+  const res = await fetch(`${API}/cards/${cardId}/resolve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
   return res.json();
 }

@@ -11,7 +11,14 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from .board_keys import (
     MAX_BOARD_KEY_LEN,
@@ -217,6 +224,62 @@ class CardMove(BaseModel):
     position: int | None = Field(default=None, ge=0)
 
 
+MAX_DECISION_OPTION_LEN = 80
+
+
+class DecisionRequest(BaseModel):
+    """A structured ask riding the needs-human flag (PAN-270): what to decide, the
+    choices, what the agent would pick, by when, and what waiting costs. The human
+    answers by choosing one of ``options`` (``POST /cards/{id}/resolve``)."""
+
+    question: Annotated[str, Field(min_length=1, max_length=500)]
+    options: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=MAX_DECISION_OPTION_LEN)]],
+        Field(min_length=2, max_length=6),
+    ]
+    recommendation: str | None = None
+    deadline: datetime | None = None
+    consequence: Annotated[str | None, Field(max_length=500)] = None
+
+    @model_validator(mode="after")
+    def options_make_sense(self) -> "DecisionRequest":
+        if len({o.strip().lower() for o in self.options}) != len(self.options):
+            raise ValueError("options must be distinct")
+        if not self.question.strip():
+            raise ValueError("question must not be empty")
+        if self.recommendation is not None and self.recommendation not in self.options:
+            raise ValueError("recommendation must be one of the options")
+        return self
+
+
+class DecisionRead(BaseModel):
+    """A card's decision as stored: the ask, and the answer once there is one."""
+
+    question: str
+    options: list[str]
+    recommendation: str | None = None
+    deadline: datetime | None = None
+    consequence: str | None = None
+    answer: str | None = None
+    answer_note: str | None = None
+    # Who answered (the human's label), and when.
+    answered_by: str | None = None
+    answered_at: datetime | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def status(self) -> str:
+        return "answered" if self.answer is not None else "pending"
+
+
+class ResolveRequest(BaseModel):
+    """Optional body for ``POST /cards/{id}/resolve`` (PAN-270): ``answer`` picks one
+    of a pending decision's options; ``note`` is posted as a comment."""
+
+    answer: Annotated[str | None, Field(max_length=MAX_DECISION_OPTION_LEN)] = None
+    note: Annotated[str | None, Field(max_length=MAX_TEXT_LEN)] = None
+
+
 class NeedsHumanRequest(BaseModel):
     """Flag a card as needing a human (M5 V13, KAN-246): ``POST
     /cards/{id}/needs-human`` with an optional ``attention_note`` describing the
@@ -225,6 +288,9 @@ class NeedsHumanRequest(BaseModel):
     flag the card without a note."""
 
     attention_note: Annotated[str | None, Field(max_length=MAX_TEXT_LEN)] = None
+    # PAN-270: make the ask structured. When given and no note is, the note defaults
+    # to the question so older clients still show something.
+    decision: DecisionRequest | None = None
 
     @field_validator("attention_note")
     @classmethod
@@ -462,6 +528,9 @@ class CardRead(BaseModel):
     # directly. A resolved card reads ``needs_human=false`` + ``attention_note=null``.
     needs_human: bool
     attention_note: str | None
+    # PAN-270: when it was flagged, and the structured decision (pending or answered).
+    needs_human_at: datetime | None = None
+    decision: DecisionRead | None = None
     # Deliberately-parked flag (M8 V56, KAN-977) — a real column, plain passthrough.
     parked: bool
     labels: list[LabelRead] = []

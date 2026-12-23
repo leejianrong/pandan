@@ -3415,3 +3415,28 @@ button.primary:disabled {
   max-width: 26ch;
   line-height: 1.45;
 }
+
+/* Needs-human handoff / structured decision in the card modal (PAN-270). */
+.handoff {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+}
+.handoff-q {
+  margin: 0;
+  font-weight: 600;
+}
+.handoff-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.handoff-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}

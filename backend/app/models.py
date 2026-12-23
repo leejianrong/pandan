@@ -705,6 +705,18 @@ class Card(Base):
         Boolean, nullable=False, server_default=text("false")
     )
     attention_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # When the card was flagged (PAN-270): the age a cross-board "needs you" list
+    # sorts by. Set on the transition into needs_human, cleared on resolve.
+    needs_human_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # A structured decision riding the flag (PAN-270): ``{question, options,
+    # recommendation, deadline, consequence}`` while pending, plus ``{answer,
+    # answer_note, answered_by, answered_at}`` once answered. Kept after the answer
+    # (``needs_human`` goes false) so the outcome stays readable until the card is
+    # next flagged. Portable JSON, like ``cycle.frozen_*``; shape lives in
+    # ``schemas.DecisionRequest`` / ``DecisionRead``.
+    decision: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Deliberately-parked flag (M8 V56, KAN-977). The backlog itself is *derived*
     # (``cycle_id IS NULL``, SHAPING D8) — this is the one bit that distinguishes a
     # card someone chose to park from one simply not yet scheduled (R2.2). NOT NULL

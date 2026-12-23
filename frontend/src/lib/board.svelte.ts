@@ -25,6 +25,7 @@ import {
   updateLabel,
   listViews,
   moveCard as apiMoveCard,
+  resolveCard as apiResolveCard,
   removeDependency,
   removeLink,
   updateBoard,
@@ -311,6 +312,16 @@ export async function addCard(payload: CardCreate): Promise<void> {
 
 export async function editCard(id: number, payload: CardUpdate): Promise<void> {
   await updateCard(id, payload);
+  await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
+}
+
+// Answer a pending decision (or just clear a plain needs-human flag). Server-
+// authoritative like every mutation: refetch to pick up the cleared flag.
+export async function resolveHandoff(
+  id: number,
+  payload: { answer?: string; note?: string } = {},
+): Promise<void> {
+  await apiResolveCard(id, payload);
   await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
 }
 

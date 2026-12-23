@@ -901,7 +901,28 @@ def _card_block(card: dict[str, Any], *, limit: int = DEFAULT_MAX_TEXT_CHARS) ->
 
     Only the single-entity render uses this — ``list`` rows keep calling
     ``_card_line`` directly, so a 100-card list is still 100 lines."""
-    return _description_block(_card_line(card), card.get("description"), limit=limit)
+    block = _description_block(_card_line(card), card.get("description"), limit=limit)
+    decision = card.get("decision")
+    if isinstance(decision, dict) and decision.get("question"):
+        block = "\n".join((block, _decision_lines(decision)))
+    return block
+
+
+def _decision_lines(decision: dict[str, Any]) -> str:
+    """A card's decision (PAN-270) as a few labelled lines under the card. Pending
+    shows the ask; answered shows the outcome. Every free-text cell is flattened."""
+    lines = [f"decision ({decision.get('status', 'pending')}): {_flatten(decision['question'])}"]
+    lines.append("options:\t" + " | ".join(_flatten(str(o)) for o in decision.get("options", [])))
+    for label, key in (
+        ("recommended", "recommendation"),
+        ("decide by", "deadline"),
+        ("if it waits", "consequence"),
+        ("answer", "answer"),
+        ("answered by", "answered_by"),
+    ):
+        if decision.get(key):
+            lines.append(f"{label}:\t{_flatten(str(decision[key]))}")
+    return "\n".join(lines)
 
 
 def _fmt_progress(epic: dict[str, Any]) -> str:
@@ -2485,14 +2506,42 @@ def _cmd_claim(client: PandanClient, config: Config, args: argparse.Namespace) -
 
 
 def _cmd_needs_human(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    decision = None
+    if args.question or args.option:
+        # PAN-270: a structured ask. --question and at least two --option together.
+        if not args.question or len(args.option or []) < 2:
+            raise CliError(
+                "a decision needs --question and at least two --option",
+                code="usage",
+                arg="--option",
+            )
+        decision = {
+            "question": args.question,
+            "options": args.option,
+            "recommendation": args.recommend,
+            "deadline": args.deadline,
+            "consequence": args.consequence,
+        }
+    elif args.recommend or args.deadline or args.consequence:
+        raise CliError(
+            "--recommend/--deadline/--consequence belong to a decision: add --question "
+            "and --option",
+            code="usage",
+            arg="--question",
+        )
     return client.flag_needs_human(
         _resolve_card_id(client, args.card_id, _active_board(config, args)),
         attention_note=args.note,
+        decision=decision,
     )
 
 
 def _cmd_resolve(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
-    return client.resolve_card(_resolve_card_id(client, args.card_id, _active_board(config, args)))
+    return client.resolve_card(
+        _resolve_card_id(client, args.card_id, _active_board(config, args)),
+        answer=args.answer,
+        note=args.note,
+    )
 
 
 def _cmd_metrics(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
@@ -4014,6 +4063,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="a card id or KAN-<n> ticket",
     )
     p_needs_human.add_argument("--note", help="an optional note describing the ask")
+    p_needs_human.add_argument("--question", help="make it a decision: what to decide")
+    p_needs_human.add_argument(
+        "--option", action="append", metavar="CHOICE", help="a choice (repeat, 2 to 6)"
+    )
+    p_needs_human.add_argument("--recommend", metavar="CHOICE", help="the option you'd pick")
+    p_needs_human.add_argument("--deadline", metavar="ISO", help="when the answer is needed")
+    p_needs_human.add_argument("--consequence", help="what waiting costs")
     p_needs_human.set_defaults(func=_cmd_needs_human, hints=_HINTS["needs-human"])
 
     p_resolve = sub.add_parser(
@@ -4023,6 +4079,10 @@ def build_parser() -> argparse.ArgumentParser:
         "card_id", type=_id_or_ticket_arg, metavar="CARD",
         help="a card id or KAN-<n> ticket",
     )
+    p_resolve.add_argument(
+        "--answer", metavar="CHOICE", help="answer a pending decision with one of its options"
+    )
+    p_resolve.add_argument("--note", help="a note, posted as a comment")
     p_resolve.set_defaults(func=_cmd_resolve, hints=_HINTS["resolve"])
 
     # --- fleet reporting / metrics (M5 V17, KAN-250) -------------------------

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, case, func, or_, select, tuple_
@@ -34,6 +34,7 @@ from ..authz import (
     authorize_board,
     enforce_move_into,
     get_principal,
+    scope_denied,
     visible_board_ids,
 )
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
@@ -70,6 +71,7 @@ from ..schemas import (
     LinkCreate,
     NeedsHumanRequest,
     PriorityEnum,
+    ResolveRequest,
 )
 from .boards import resolve_board_id
 
@@ -1205,7 +1207,17 @@ def flag_needs_human(
     # already-flagged card emits nothing (exactly one row per event).
     was_flagged = card.needs_human
     card.needs_human = True
-    card.attention_note = payload.attention_note
+    note = payload.attention_note
+    if payload.decision is not None:
+        # PAN-270: a structured ask. The question stands in as the note when none is
+        # given, so a client that only knows the free-text flag still shows something.
+        card.decision = payload.decision.model_dump(mode="json")
+        note = note or payload.decision.question
+    elif not was_flagged:
+        card.decision = None  # a fresh plain flag drops any earlier, answered decision
+    card.attention_note = note
+    if not was_flagged:
+        card.needs_human_at = datetime.now(timezone.utc)
     record_activity(
         db,
         principal,
@@ -1214,8 +1226,8 @@ def flag_needs_human(
         entity_id=card.id,
         action="attention",
         summary=(
-            f"flagged {card.ticket_number} for a human: {payload.attention_note}"
-            if payload.attention_note
+            f"flagged {card.ticket_number} for a human: {note}"
+            if note
             else f"flagged {card.ticket_number} for a human"
         ),
     )
@@ -1226,8 +1238,8 @@ def flag_needs_human(
             card_id=card.id,
             kind="needs_human",
             body=(
-                f"{card.ticket_number} needs a human: {payload.attention_note}"
-                if payload.attention_note
+                f"{card.ticket_number} needs a human: {note}"
+                if note
                 else f"{card.ticket_number} needs a human"
             ),
         )
@@ -1239,6 +1251,7 @@ def flag_needs_human(
 @router.post("/{card_id}/resolve", response_model=CardRead)
 def resolve_needs_human(
     card_id: int,
+    payload: ResolveRequest | None = None,
     db: Session = Depends(get_db),
     principal: User = Depends(get_principal),
 ) -> Card:
@@ -1249,11 +1262,64 @@ def resolve_needs_human(
     ``resolved`` activity event. **404** unless the card is live; WRITE-gated.
 
     Resolving an unflagged card is a harmless no-op (idempotent): it still records a
-    ``resolved`` event and returns the card."""
+    ``resolved`` event and returns the card.
+
+    **A pending decision** (PAN-270) is *answered* instead: the body's ``answer`` must
+    be one of its options (``422`` otherwise, or when it is missing), the answer, who
+    gave it and when are stored on ``card.decision``, and a ``note`` is posted as a
+    comment. Only a human may answer: an ``agent`` token is refused (``403``
+    ``answer_requires_human``), because an agent that clears its own question defeats
+    asking it."""
     card = _get_or_404(db, card_id)
     authorize_board(db, principal, card.board_id, Access.WRITE)
+    payload = payload or ResolveRequest()
+    decision = card.decision
+    pending = bool(card.needs_human and decision and decision.get("answer") is None)
+    answered = None
+    if pending:
+        if getattr(principal, "_pat_kind", None) == "agent":
+            raise scope_denied(
+                "answer_requires_human",
+                "a decision must be answered by a person, not an agent token",
+                "approve",
+            )
+        if payload.answer is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"this card carries a decision; answer with one of: {decision['options']}",
+            )
+        if payload.answer not in decision["options"]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"answer must be one of: {decision['options']}",
+            )
+        answered = payload.answer
+        card.decision = {
+            **decision,
+            "answer": answered,
+            "answer_note": payload.note,
+            "answered_by": principal.email,
+            "answered_at": datetime.now(timezone.utc).isoformat(),
+        }
+    elif payload.answer is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="this card has no pending decision to answer",
+        )
     card.needs_human = False
     card.attention_note = None
+    card.needs_human_at = None
+    if payload.note:
+        acting = acting_token(principal)
+        db.add(
+            CardComment(
+                card_id=card.id,
+                author_id=principal.id,
+                author_token_id=acting["token_id"],
+                author_agent_label=acting["agent_label"],
+                body=payload.note,
+            )
+        )
     record_activity(
         db,
         principal,
@@ -1261,7 +1327,11 @@ def resolve_needs_human(
         entity_type="card",
         entity_id=card.id,
         action="resolved",
-        summary=f"resolved the human handoff on {card.ticket_number}",
+        summary=(
+            f"answered {card.ticket_number}: {answered}"
+            if answered is not None
+            else f"resolved the human handoff on {card.ticket_number}"
+        ),
     )
     db.commit()
     db.refresh(card)
