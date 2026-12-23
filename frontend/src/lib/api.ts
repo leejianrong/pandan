@@ -800,6 +800,9 @@ export async function removeWorkspaceMember(workspaceId: number, memberId: numbe
 // M5 V18, KAN-251. Existing tokens default to write.
 export type TokenScope = "read" | "write";
 
+// ADR 0027: a person's own credential, or a labelled agent's. Both act as the owner.
+export type TokenKind = "personal" | "agent";
+
 export interface Token {
   id: number;
   name: string;
@@ -808,6 +811,8 @@ export interface Token {
   created_at: string;
   last_used_at: string | null;
   expires_at: string | null;
+  kind: TokenKind;
+  label: string | null;
   // The connected app's registered name, for a token minted via the OAuth
   // authorization_code/refresh_token grants (ADR 0026, KAN-1736) — null for a
   // self-serve Tokens-UI/device-flow PAT.
@@ -823,7 +828,12 @@ export interface TokenCreate {
   name: string;
   scope?: TokenScope;
   expires_at?: string | null;
+  kind?: TokenKind;
+  label?: string;
 }
+
+// The server's slug rule for an agent label (schemas.TOKEN_LABEL_PATTERN).
+export const TOKEN_LABEL_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export async function listTokens(): Promise<Token[]> {
   const res = await fetch(`${API}/tokens`);
@@ -854,6 +864,7 @@ export interface DeviceAuthorization {
   status: "pending" | "approved" | "denied";
   requested_scope: TokenScope;
   requested_board_ids: number[] | null;
+  requested_label?: string | null;
   expires_at: string;
 }
 

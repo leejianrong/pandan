@@ -209,3 +209,68 @@ def test_cannot_revoke_another_users_token(login_as):
     assert bob.delete(f"{TOKENS}/{tid}").status_code == 404
     # Alice's token still works.
     assert alice.get(TOKENS).json()[0]["id"] == tid
+
+
+# --- kind + label (ADR 0027, PAN-224) ----------------------------------------
+
+
+def test_new_token_defaults_to_personal_with_no_label(login_as):
+    alice = login_as(*ALICE)
+    body = alice.post(TOKENS, json={"name": "mine"}).json()
+    assert body["kind"] == "personal"
+    assert body["label"] is None
+    assert alice.get(TOKENS).json()[0]["kind"] == "personal"
+
+
+def test_agent_token_carries_its_label_in_create_and_list(login_as):
+    alice = login_as(*ALICE)
+    created = alice.post(TOKENS, json={"name": "alex bot", "kind": "agent", "label": "alex"})
+    assert created.status_code == 201
+    assert (created.json()["kind"], created.json()["label"]) == ("agent", "alex")
+    listed = alice.get(TOKENS).json()[0]
+    assert (listed["kind"], listed["label"]) == ("agent", "alex")
+
+
+def test_agent_token_requires_a_label(login_as):
+    alice = login_as(*ALICE)
+    assert alice.post(TOKENS, json={"name": "x", "kind": "agent"}).status_code == 422
+
+
+def test_personal_token_rejects_a_label(login_as):
+    alice = login_as(*ALICE)
+    assert alice.post(TOKENS, json={"name": "x", "label": "alex"}).status_code == 422
+
+
+def test_label_must_be_a_short_slug(login_as):
+    alice = login_as(*ALICE)
+    for bad in ("Alex", "has space", "-lead", "x" * 41):
+        r = alice.post(TOKENS, json={"name": "x", "kind": "agent", "label": bad})
+        assert r.status_code == 422, bad
+
+
+def test_agent_token_still_authenticates_as_its_owner(login_as, client):
+    alice = login_as(*ALICE)
+    raw = alice.post(TOKENS, json={"name": "a", "kind": "agent", "label": "alex"}).json()["token"]
+    assert client.get(BOARDS, headers=_bearer(raw)).status_code == 200
+
+
+def test_pre_existing_tokens_migrate_to_personal(login_as):
+    """A row written without kind/label (as every pre-ADR-0027 PAT was) reads back
+    as a personal token — the column's server default is the migration's promise."""
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    alice = login_as(*ALICE)
+    alice_id = alice.get("/users/me").json()["id"]
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO personal_access_token "
+                "(user_id, name, token_hash, token_prefix) "
+                "VALUES (:u, 'old', repeat('a', 64), 'pandan_pat_aaaa')"
+            ),
+            {"u": alice_id},
+        )
+    old = [t for t in alice.get(TOKENS).json() if t["name"] == "old"][0]
+    assert (old["kind"], old["label"]) == ("personal", None)

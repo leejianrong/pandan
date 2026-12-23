@@ -796,6 +796,15 @@ HANDLER_ONLY_KEYS = {
         "the facet the verb is about. Rendered by `_humanize`'s `card_id`+`links` "
         "branch (`_link_block`), never rows itself."
     ),
+    "kind": (
+        "`auth status` (ADR 0027) layers the matched token's `kind` onto the `me` "
+        "principal, `{**me, \"kind\": …}`. Rendered by `_me_line`, which adds an "
+        "`agent:<label>` column; never rows itself."
+    ),
+    "label": (
+        "`auth status`, same merge as `kind`: the matched agent token's label, shown "
+        "by `_me_line` as the `agent:<label>` column."
+    ),
 }
 
 

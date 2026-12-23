@@ -58,6 +58,8 @@ def create_token(
         token_prefix=prefix,
         scope=payload.scope.value,
         expires_at=payload.expires_at,
+        kind=payload.kind.value,
+        label=payload.label,
     )
     db.add(pat)
     db.commit()
@@ -71,6 +73,8 @@ def create_token(
         created_at=pat.created_at,
         last_used_at=pat.last_used_at,
         expires_at=pat.expires_at,
+        kind=pat.kind,
+        label=pat.label,
         token=raw,
     )
 

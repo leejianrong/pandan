@@ -36,8 +36,11 @@ export async function refetchTokens(): Promise<void> {
 export async function addToken(
   name: string,
   scope: TokenScope = "write",
+  agentLabel: string | null = null,
 ): Promise<void> {
-  const created = await createToken({ name, scope });
+  const created = await createToken(
+    agentLabel ? { name, scope, kind: "agent", label: agentLabel } : { name, scope },
+  );
   tokenStore.revealed = created; // reveal the secret once
   await refetchTokens();
 }

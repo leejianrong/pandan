@@ -331,6 +331,9 @@ class FakeClient:
     def me(self):
         return self._call("me")
 
+    def list_tokens(self):
+        return self._call("list_tokens")
+
     def create_device_code(self, **kw):
         return self._call("create_device_code", **kw)
 
@@ -5363,7 +5366,8 @@ def test_auth_login_succeeds_on_the_first_poll(monkeypatch, capsys):
     assert "WDJB-MJHT" in out
     assert "logged in" in out
     assert config.load_config().token == "pandan_pat_minted"
-    assert ("create_device_code", {"scope": "write", "board_ids": None}) in fake.calls
+    expected = {"scope": "write", "board_ids": None, "label": None}
+    assert ("create_device_code", expected) in fake.calls
 
 
 def test_auth_login_polls_through_authorization_pending(monkeypatch, capsys):
@@ -5457,7 +5461,7 @@ def test_auth_login_passes_scope_and_board_flags(monkeypatch, capsys):
     )
     assert (
         "create_device_code",
-        {"scope": "read", "board_ids": [5, 7]},
+        {"scope": "read", "board_ids": [5, 7], "label": None},
     ) in fake.calls
 
 
@@ -5482,6 +5486,65 @@ def test_auth_status_reports_identity_like_me(monkeypatch, capsys):
     patch_client(monkeypatch, FakeClient(result={"id": "u1", "email": "you@example.test"}))
     assert cli.run(["auth", "status"]) == cli.EXIT_OK
     assert "you@example.test" in capsys.readouterr().out
+
+
+def test_auth_status_names_an_agent_tokens_label(monkeypatch, capsys):
+    monkeypatch.setenv("PANDAN_TOKEN", "pandan_pat_test")
+    patch_client(
+        monkeypatch,
+        FakeClient(
+            results={
+                "me": {"id": "u1", "email": "you@example.test"},
+                "list_tokens": [
+                    {"token_prefix": "pandan_pat_zzzz", "kind": "personal", "label": None},
+                    {"token_prefix": "pandan_pat_test", "kind": "agent", "label": "alex"},
+                ],
+            }
+        ),
+    )
+    assert cli.run(["auth", "status"]) == cli.EXIT_OK
+    assert capsys.readouterr().out.splitlines()[0] == "u1\tyou@example.test\tagent:alex"
+
+
+def test_auth_status_for_a_personal_token_keeps_two_columns(monkeypatch, capsys):
+    monkeypatch.setenv("PANDAN_TOKEN", "pandan_pat_test")
+    patch_client(
+        monkeypatch,
+        FakeClient(
+            results={
+                "me": {"id": "u1", "email": "you@example.test"},
+                "list_tokens": [
+                    {"token_prefix": "pandan_pat_test", "kind": "personal", "label": None}
+                ],
+            }
+        ),
+    )
+    assert cli.run(["auth", "status"]) == cli.EXIT_OK
+    assert capsys.readouterr().out.splitlines()[0] == "u1\tyou@example.test"
+
+
+def test_auth_login_label_requests_an_agent_token(monkeypatch, capsys):
+    _no_sleep(monkeypatch)
+    _no_browser(monkeypatch)
+    fake = patch_client(
+        monkeypatch,
+        FakeClient(
+            results={
+                "create_device_code": _DEVICE_CODE_RESPONSE,
+                "poll_device_token": {"token": "pandan_pat_minted"},
+            }
+        ),
+    )
+    assert cli.run(["auth", "login", "--label", "alex"]) == cli.EXIT_OK
+    expected = {"scope": "write", "board_ids": None, "label": "alex"}
+    assert ("create_device_code", expected) in fake.calls
+
+
+def test_auth_login_rejects_a_malformed_label_before_any_request(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.run(["auth", "login", "--label", "Not A Slug"])
+    assert exc.value.code == cli.EXIT_USAGE
+    assert "slug" in capsys.readouterr().out
 
 
 def test_auth_status_without_a_token_is_a_clean_unauthorized(capsys):

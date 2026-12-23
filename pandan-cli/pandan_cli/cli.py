@@ -993,13 +993,17 @@ def _me_line(principal: dict[str, Any]) -> str:
     Two columns because ``GET /api/v1/me`` returns exactly two fields, and that
     minimum is deliberate (KAN-530 — it is a cross-app contract, so pandan does not
     grow it). Id first, like every other row here, so ``cut -f1`` is always the
-    handle and ``cut -f2`` the part a human reads."""
-    return "\t".join(
-        (
-            str(principal.get("id", "?")),
-            _flatten(str(principal.get("email") or "-")),
-        )
-    )
+    handle and ``cut -f2`` the part a human reads.
+
+    ``auth status`` (ADR 0027) may add a third column, ``agent:<label>``, when the
+    credential is a labelled agent token; a personal token keeps the two columns."""
+    cols = [
+        str(principal.get("id", "?")),
+        _flatten(str(principal.get("email") or "-")),
+    ]
+    if principal.get("kind") == "agent" and principal.get("label"):
+        cols.append(f"agent:{principal['label']}")
+    return "\t".join(cols)
 
 
 def _label_line(label: dict[str, Any]) -> str:
@@ -3462,6 +3466,19 @@ def _cmd_login(args: argparse.Namespace) -> int:
 # `_emit` — a multi-step "wait for a human" flow doesn't fit that shape.
 
 
+PAT_PREFIX_DISPLAY_LEN = len("pandan_pat_") + 4  # mirrors backend app/tokens.py
+
+
+def _token_label(value: str) -> str:
+    """argparse type for ``--label`` — the server's slug rule, checked early so a
+    typo fails before a browser opens (ADR 0027)."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", value):
+        raise argparse.ArgumentTypeError(
+            "must be a lowercase slug: letters, digits and hyphens, up to 40 characters"
+        )
+    return value
+
+
 def _cmd_auth_login(args: argparse.Namespace) -> int:
     """Device-flow login: print a code + link, best-effort open a browser, poll
     until a human approves (or denies, or the code expires), then save the
@@ -3469,7 +3486,7 @@ def _cmd_auth_login(args: argparse.Namespace) -> int:
     config = load_config(require_token=False)
     with PandanClient(config.api_url) as client:
         code = client.create_device_code(
-            scope=args.scope, board_ids=args.board or None
+            scope=args.scope, board_ids=args.board or None, label=args.label
         )
         print(f"First copy your code: {code['user_code']}")
         print(f"Then visit: {code['verification_uri']}")
@@ -3544,7 +3561,19 @@ def _cmd_auth_status(client: PandanClient, config: Config, args: argparse.Namesp
             "not logged in — run `pandan auth login` (or `pandan login`)",
             code="unauthorized",
         )
-    return client.me()
+    me = client.me()
+    # ADR 0027: say whether this credential is a person's or a labelled agent's.
+    # Best effort — the identity answer above is what the verb is for.
+    try:
+        prefix = config.token[:PAT_PREFIX_DISPLAY_LEN]
+        mine = next((t for t in client.list_tokens() if t.get("token_prefix") == prefix), None)
+    except Exception:
+        mine = None
+    if mine is not None:
+        me = {**me, "kind": mine.get("kind", "personal")}
+        if mine.get("label"):
+            me["label"] = mine["label"]
+    return me
 
 
 # --- argument parser --------------------------------------------------------
@@ -4855,6 +4884,16 @@ def build_parser() -> argparse.ArgumentParser:
             "restrict the minted PAT to this board (repeatable). Pre-fills the "
             "consent screen; a human may still change the selection there before "
             "approving. Omit to request every board you own, unrestricted."
+        ),
+    )
+    p_auth_login.add_argument(
+        "--label",
+        metavar="SLUG",
+        type=_token_label,
+        help=(
+            "mint an agent token with this label (lowercase letters, digits, hyphens; "
+            "e.g. alex) so activity and comments show which agent acted. Omit for a "
+            "personal token."
         ),
     )
     p_auth_login.set_defaults(local_func=_cmd_auth_login)

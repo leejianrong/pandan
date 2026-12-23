@@ -32,3 +32,31 @@ test("create a token (revealed once), then revoke it", async ({ page }) => {
   await row.getByRole("button", { name: "Revoke" }).click(); // confirm
   await expect(row).toHaveCount(0);
 });
+
+// ADR 0027 (PAN-224): an agent token needs a label, and the list marks it as an agent's.
+test("an agent token needs a label and is marked in the list", async ({ page }) => {
+  await login(page);
+  await page.goto("/");
+  await openAccountMenuView(page, "Tokens");
+
+  const name = uniqueTitle("agent-token");
+  await page.getByRole("button", { name: "New token" }).click();
+  await page.getByLabel("Token name").fill(name);
+  await page.getByLabel("Agent token").check();
+
+  const create = page.getByRole("button", { name: "Create", exact: true });
+  await expect(create).toBeDisabled(); // no label yet
+  await page.getByLabel("Agent label").fill("Not A Slug");
+  await expect(create).toBeDisabled(); // malformed label
+  await page.getByLabel("Agent label").fill("e2e-alex");
+  await expect(create).toBeEnabled();
+  await create.click();
+
+  await page.getByRole("button", { name: "Done" }).click();
+  const row = page.locator(".token-row", { has: page.getByText(name, { exact: true }) });
+  await expect(row).toContainText("agent · e2e-alex");
+
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await expect(row).toHaveCount(0);
+});
