@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, case, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
+from .. import outbound
 from ..activity import acting_token, record_activity
 from ..auth_models import User
 from ..authz import (
@@ -1301,6 +1302,33 @@ def resolve_needs_human(
             "answered_by": principal.email,
             "answered_at": datetime.now(timezone.utc).isoformat(),
         }
+        board = db.get(Board, card.board_id)
+        if board is not None:
+            # PAN-271: tell whoever is waiting (e.g. Cuttlefish) the moment it is answered.
+            outbound.queue_event(
+                db,
+                board,
+                outbound.DECISION_ANSWERED_EVENT,
+                {
+                    # Stable across retries so a receiver can de-duplicate.
+                    "id": f"decision-{card.id}-{card.decision['answered_at']}",
+                    "decision": {
+                        "card_id": card.id,
+                        "ticket": card.ticket_number,
+                        "board_id": card.board_id,
+                        "question": decision["question"],
+                        "options": decision["options"],
+                        "answer": answered,
+                        "answer_note": payload.note,
+                        "answered_at": card.decision["answered_at"],
+                        "actor": {
+                            "user_id": str(principal.id),
+                            "label": principal.email,
+                            "kind": "human",
+                        },
+                    },
+                },
+            )
     elif payload.answer is not None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
