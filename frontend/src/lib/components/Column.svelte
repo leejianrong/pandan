@@ -3,7 +3,8 @@
   import { Plus } from "lucide-svelte";
   import { dndzone, TRIGGERS, type DndEvent } from "svelte-dnd-action";
   import type { Card as CardType, Column } from "../api";
-  import { moveCard } from "../board.svelte";
+  import { board, moveCard } from "../board.svelte";
+  import { serverDropIndex } from "../sprintScope";
   import { kbd } from "../keyboard.svelte";
   import Card from "./Card.svelte";
   import CardForm from "./CardForm.svelte";
@@ -52,7 +53,12 @@
         if (column === "done" && items[position].column !== "done") {
           celebrating = true;
         }
-        moveCard(id, { column, position });
+        // `position` is an index among the *visible* cards; the server indexes the
+        // whole column, hidden sprints included (PAN-243).
+        moveCard(id, {
+          column,
+          position: serverDropIndex(board.cards, column, id, items.map((c) => c.id)),
+        });
       }
     }
   }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { activeCycle, scopeCards } from "../src/lib/sprintScope";
+import { activeCycle, scopeCards, serverDropIndex } from "../src/lib/sprintScope";
 import type { Card, Cycle } from "../src/lib/api";
 
 // The pure rules behind the sprint-scoped board (PAN-235) and the 14-day Done hide
@@ -104,4 +104,19 @@ test("All cards shows everything", () => {
   const cards = [card(1, "done", 1, 40), card(2, "todo", 2), card(3, "done", null, 90)];
   const r = scopeCards(cards, { cycles, selection: "all", showAllDone: false, now: NOW });
   expect(ids(r.visible)).toEqual([1, 2, 3]);
+});
+
+// PAN-243: hidden cards (other sprints) hold positions in the same column, so the
+// visible drop index must be translated to the server's whole-column index.
+test("serverDropIndex counts hidden cards ahead of the drop", () => {
+  const at = (id: number, position: number) => ({ ...card(id, "todo", null), position }) as Card;
+  // server order: 1 (hidden), 2, 3 (hidden), 4, 5
+  const all = [at(1, 0), at(2, 1), at(3, 2), at(4, 3), at(5, 4)];
+  // visible: 2, 4, 5. Drag 5 between 2 and 4 -> before 4, index 3 among the others
+  // (1, 2, 3, 4); the naive visible index 1 would land it before 3's slot.
+  expect(serverDropIndex(all, "todo", 5, [2, 5, 4])).toBe(3);
+  // drag 2 to the end of the visible list: after 5.
+  expect(serverDropIndex(all, "todo", 2, [4, 5, 2])).toBe(4);
+  // drag 4 to the top of the visible list: before 2.
+  expect(serverDropIndex(all, "todo", 4, [4, 2, 5])).toBe(1);
 });
