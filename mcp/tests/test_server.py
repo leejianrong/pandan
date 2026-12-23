@@ -880,3 +880,15 @@ def test_list_workspaces_schema_takes_fields(monkeypatch):
     a raw passthrough — a discovery call should be narrowable the same way."""
     list_workspaces = next(t for t in _tools() if t.name == "list_workspaces")
     assert "fields" in list_workspaces.input_schema["properties"]
+
+
+def test_portfolio_and_needs_you_take_fields_and_portfolio_takes_the_thresholds():
+    """PAN-262: shaped reads from the start (KAN-501's pattern), and the lifecycle
+    filter and four thresholds are arguments of one tool, not more tools."""
+    tools = {t.name: t for t in _tools()}
+    assert "fields" in tools["needs_you"].input_schema["properties"]
+    assert {
+        "fields", "lifecycle", "stale_days", "wip_limit", "blocked_days", "ci_days"
+    } == set(tools["portfolio"].input_schema["properties"])
+    for name in ("portfolio", "needs_you"):
+        assert tools[name].input_schema.get("required", []) == []

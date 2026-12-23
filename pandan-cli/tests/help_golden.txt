@@ -24,6 +24,10 @@ positional arguments:
     notify        your notification inbox (list / read)
     board         manage boards (list / get / create / update / delete / use /
                   current)
+    portfolio     every project at a glance: attention counts and health
+                  signals, one row each
+    needs-you     everything waiting on you across every board, most urgent
+                  first
     workspace     manage workspaces (list / get / create / update / delete /
                   member)
     epic          manage epics (list / get / create / update / delete)

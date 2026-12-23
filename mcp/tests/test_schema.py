@@ -64,6 +64,9 @@ from pandan_mcp.server import mcp
 #: **Amended again 2026-10-12 (comment edit/delete)**: +2 write tools
 #: (``edit_comment``/``delete_comment``), completing ``add_comment``/``list_comments``
 #: into a full CRUD set; both are own-comments-only on the API.
+#: **Amended again 2026-12-23 (PAN-262)**: +2 read tools (``portfolio``/``needs_you``)
+#: — the cross-project view and the cross-board "waiting on you" list an agent
+#: orchestrating several projects needs without shelling out.
 FROZEN_TOOLS = frozenset(
     {
         "list_boards", "create_board", "get_board", "update_board", "delete_board",
@@ -84,10 +87,11 @@ FROZEN_TOOLS = frozenset(
         "list_cycles", "create_cycle", "delete_cycle", "cycle_metrics", "close_cycle",
         "list_planning_intervals", "planning_interval_metrics",
         "warmup", "use_board",
+        "portfolio", "needs_you",
     }
 )
 
-FROZEN_TOOL_COUNT = 60
+FROZEN_TOOL_COUNT = 62
 
 _WHY_FROZEN = """
 The MCP tool surface is FROZEN at {count} tools by ADR 0019 (V49, amended M9 V69,

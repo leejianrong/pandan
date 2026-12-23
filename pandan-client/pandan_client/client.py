@@ -280,6 +280,34 @@ class PandanClient:
         params = {"lifecycle": lifecycle} if lifecycle else None
         return {"boards": self._request("GET", "/boards", params=params).json()}
 
+    def portfolio(
+        self,
+        *,
+        lifecycle: list[str] | None = None,
+        stale_days: int | None = None,
+        wip_limit: int | None = None,
+        blocked_days: int | None = None,
+        ci_days: int | None = None,
+    ) -> dict[str, Any]:
+        """Every board you can see, one row each, with attention counts and health
+        signals (PAN-258/261): ``GET /boards/summary``. ``lifecycle`` keeps only those
+        states; the four thresholds tune the signals (server defaults when omitted)."""
+        params: dict[str, Any] = _clean(
+            {
+                "lifecycle": lifecycle,
+                "stale_days": stale_days,
+                "wip_limit": wip_limit,
+                "blocked_days": blocked_days,
+                "ci_days": ci_days,
+            }
+        )
+        return {"portfolio": self._request("GET", "/boards/summary", params=params).json()}
+
+    def needs_you(self) -> dict[str, Any]:
+        """Everything waiting on a person across every board you can read, most urgent
+        first (PAN-259): ``GET /needs-you``."""
+        return {"needs_you": self._request("GET", "/needs-you").json()}
+
     def create_board(
         self,
         name: str,

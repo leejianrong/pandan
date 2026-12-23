@@ -838,3 +838,37 @@ id comes from). Re-run the script rather than quoting this number forward.
 (58 → 60) in [`mcp/tests/test_schema.py`](../../mcp/tests/test_schema.py), and
 `pandan-cli/tests/test_parity.py`'s `MCP_TO_CLI` (`edit_comment` → `comment edit`, `delete_comment` →
 `comment delete`) and restated count. `mcp/README.md` and the user guide's tool tables were updated to match.
+
+
+## Amendment: the `portfolio` and `needs_you` tools (2026-12-23, PAN-262)
+
+The surface grew by two **read** tools, 60 → 62, in the same PR as the matching CLI verbs
+(`pandan portfolio`, `pandan needs-you`), so parity holds both ways from the first commit.
+
+**Why they are tools and not left to the CLI.** The case ADR 0019 allows for is an agent that has to
+act inside the create → work → close loop without a shell. These two sit at the *front* of that loop for
+an agent orchestrating several projects: "which project needs me" and "what is waiting on a person"
+(`portfolio` carries each project's attention counts and health signals; `needs_you` is the list a
+person is asked to clear, and `resolve` is how it drains). Without them a hosted-MCP-only agent cannot
+see more than one board's state at a time, which is exactly the consumer the frozen surface exists to
+serve. Both are single reads of an endpoint that already existed for the SPA
+(`GET /boards/summary`, `GET /needs-you`); nothing new is writable.
+
+**Shaped from the start.** Both take `fields`, because the lesson of KAN-501/517 was that the cost is
+per-call payload, not resident schema; `portfolio` also takes `lifecycle` and the four health
+thresholds as arguments rather than becoming more tools.
+
+**Measurement**, `mcp/scripts/measure_tool_schema_tokens.py`, before and after on the same checkout:
+
+| surface | tools | compact | `indent=2` | `outputSchema` alone (compact) |
+|---|---:|---:|---:|---:|
+| before | 60 | 13,087 | 18,680 | 1,028 |
+| **after (+`portfolio`, +`needs_you`)** | **62** | **13,597** | **19,439** | **1,061** |
+| **delta** | **+2** | **+510 (+3.9%)** | **+759** | **+33** |
+
+That is the script's own "before compaction" row, so it is not comparable with the headline figures in
+earlier amendments; compare deltas only. `portfolio` is the expensive one (six arguments).
+
+**Both freeze pins moved in the same PR**: `FROZEN_TOOLS`/`FROZEN_TOOL_COUNT` (60 → 62) in
+[`mcp/tests/test_schema.py`](../../mcp/tests/test_schema.py), and `MCP_TO_CLI` plus the restated count in
+`pandan-cli/tests/test_parity.py`.

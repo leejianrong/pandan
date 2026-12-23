@@ -216,6 +216,44 @@ def list_boards(
 
 
 @mcp.tool()
+def portfolio(
+    fields: list[str] | None = None,
+    lifecycle: list[str] | None = None,
+    stale_days: int | None = None,
+    wip_limit: int | None = None,
+    blocked_days: int | None = None,
+    ci_days: int | None = None,
+) -> dict[str, Any]:
+    """One row per board you can see, to decide where attention goes: card counts by
+    column, ``blocked``, ``needs_human`` and ``overdue_decisions`` tallies, the age of
+    the oldest in-progress card, last activity, the running cycle, and ``signals`` —
+    health flags (``stale``, ``over_wip``, ``blocked_too_long``, ``ci_failing``), each
+    with the reason it tripped. Returns ``{"portfolio": [...]}``. ``lifecycle`` keeps
+    only those states (``active``/``maintenance``/``incubating``/``paused``/
+    ``archived``); the four thresholds tune the signals (defaults 14/5/7/3). Pass
+    ``fields=["id","name","signals"]`` to keep it small."""
+    return shape(
+        _client_instance().portfolio(
+            lifecycle=lifecycle,
+            stale_days=stale_days,
+            wip_limit=wip_limit,
+            blocked_days=blocked_days,
+            ci_days=ci_days,
+        ),
+        fields=fields,
+    )
+
+
+@mcp.tool()
+def needs_you(fields: list[str] | None = None) -> dict[str, Any]:
+    """Everything waiting on a person across every board you can read, most urgent
+    first — cards flagged ``needs_human`` with the note or the structured decision
+    (question, options, deadline), their board and how long they have waited. Returns
+    ``{"needs_you": [...]}``. Answering is ``resolve``; an answered card drops off."""
+    return shape(_client_instance().needs_you(), fields=fields)
+
+
+@mcp.tool()
 def create_board(
     name: str,
     key: str | None = None,
