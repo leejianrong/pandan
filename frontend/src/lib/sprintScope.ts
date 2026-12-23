@@ -65,3 +65,32 @@ export function scopeCards(
   });
   return { visible, hiddenDone };
 }
+
+// The index `POST /cards/{id}/move` wants for a drop (PAN-243). The server counts
+// every live card in the target column; the board only renders the sprint-scoped
+// subset, so the drop index dnd reports is off by however many hidden cards sit
+// before it. Anchor on a visible neighbour instead: land immediately before the card
+// that follows the drop, else immediately after the one that precedes it — each
+// located in the full column order, with the moved card excluded as the server does.
+export function serverDropIndex(
+  allCards: Card[],
+  column: Card["column"],
+  movedId: number,
+  visibleOrder: number[], // ids as rendered after the drop, moved card included
+): number {
+  const full = allCards
+    .filter((c) => c.column === column && c.id !== movedId)
+    .sort((a, b) => a.position - b.position || a.id - b.id);
+  const at = visibleOrder.indexOf(movedId);
+  const next = visibleOrder[at + 1];
+  if (next !== undefined) {
+    const i = full.findIndex((c) => c.id === next);
+    if (i >= 0) return i;
+  }
+  const prev = at > 0 ? visibleOrder[at - 1] : undefined;
+  if (prev !== undefined) {
+    const i = full.findIndex((c) => c.id === prev);
+    if (i >= 0) return i + 1;
+  }
+  return at <= 0 ? 0 : full.length;
+}
