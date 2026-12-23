@@ -838,6 +838,38 @@ class RoleEnum(str, Enum):
     owner = "owner"
 
 
+class BoardSummaryCycle(BaseModel):
+    id: int
+    name: str
+    starts_on: datetime | None = None
+    ends_on: datetime | None = None
+
+
+class BoardSummary(BaseModel):
+    """One board's row in the portfolio summary (PAN-258): enough to rank projects by
+    what needs attention without a call per board."""
+
+    id: int
+    name: str
+    key: str
+    lifecycle: BoardLifecycle
+    workspace_id: int | None = None
+    # Live (not trashed) cards per column; every column is present, zero or not.
+    counts: dict[str, int]
+    # Open cards held up by an open blocker, and cards flagged for a human.
+    blocked: int
+    needs_human: int
+    # Of the needs-human cards, how many carry a pending decision past its deadline.
+    overdue_decisions: int
+    # Age in seconds of the longest-running in-progress card, or null when none.
+    oldest_in_progress_seconds: int | None = None
+    # Most recent activity on the board, or null for an untouched one.
+    last_activity_at: datetime | None = None
+    # The open cycle running now (starts_on <= now < ends_on), else null. A sprint
+    # *goal* is not part of it: cycles have no goal field yet.
+    current_cycle: BoardSummaryCycle | None = None
+
+
 class BoardRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

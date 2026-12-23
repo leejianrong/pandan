@@ -41,9 +41,9 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select, tuple_
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..activity import record_activity
 from ..auth_models import User
@@ -52,7 +52,16 @@ from ..board_keys import allocate_board_key
 from ..board_seq import card_ref
 from ..db import get_db
 from ..metrics import compute_metrics, move_target
-from ..models import Activity, Board, BoardMember, Card, WorkspaceMember
+from ..models import (
+    VALID_COLUMNS,
+    Activity,
+    Board,
+    BoardMember,
+    Card,
+    CardDependency,
+    Cycle,
+    WorkspaceMember,
+)
 from ..ordering import next_position, renumber_column, select_next_ready_card
 from ..pagination import NEXT_CURSOR_HEADER, decode_cursor, encode_cursor
 from ..ref_text import render_refs
@@ -62,6 +71,8 @@ from ..schemas import (
     BoardLifecycle,
     BoardMetricsRead,
     BoardRead,
+    BoardSummary,
+    BoardSummaryCycle,
     BoardUpdate,
     CardRead,
     ColumnEnum,
@@ -261,6 +272,165 @@ def create_board(
     db.commit()
     _attach_owner_emails(db, [board])
     return board
+
+
+@router.get("/summary", response_model=list[BoardSummary])
+def boards_summary(
+    lifecycle: list[BoardLifecycle] | None = Query(
+        None, description="only boards in these lifecycle states (repeatable)"
+    ),
+    db: Session = Depends(get_db),
+    principal: User = Depends(get_principal),
+) -> list[BoardSummary]:
+    """One call for the portfolio view (PAN-258): every board the caller can see, with
+    counts by column, blocked / needs-human tallies, the longest-running in-progress
+    card's age, last activity and the current cycle.
+
+    Constant number of queries however many boards there are (each aggregate is one
+    ``GROUP BY board_id`` over the visible set), so 100 boards cost the same handful of
+    round-trips as one. Scoped by :func:`visible_board_ids`, like ``GET /boards``."""
+    query = select(Board).order_by(Board.id).where(Board.id.in_(visible_board_ids(principal)))
+    if lifecycle:
+        query = query.where(Board.lifecycle.in_([state.value for state in lifecycle]))
+    boards = list(db.scalars(query).all())
+    if not boards:
+        return []
+    ids = [b.id for b in boards]
+    now = datetime.now(timezone.utc)
+    live = (Card.board_id.in_(ids), Card.deleted_at.is_(None))
+
+    counts: dict[int, dict[str, int]] = {
+        b.id: {column: 0 for column in VALID_COLUMNS} for b in boards
+    }
+    for board_id, column, n in db.execute(
+        select(Card.board_id, Card.column, func.count()).where(*live).group_by(
+            Card.board_id, Card.column
+        )
+    ):
+        counts[board_id][column] = n
+
+    needs_human: dict[int, int] = dict(
+        db.execute(
+            select(Card.board_id, func.count())
+            .where(*live, Card.needs_human.is_(True))
+            .group_by(Card.board_id)
+        ).all()
+    )
+    overdue: dict[int, int] = {}
+    for board_id, decision in db.execute(
+        select(Card.board_id, Card.decision).where(
+            *live, Card.needs_human.is_(True), Card.decision.is_not(None)
+        )
+    ):
+        deadline = (decision or {}).get("deadline")
+        if not deadline or decision.get("answer") is not None:
+            continue
+        try:
+            due = datetime.fromisoformat(str(deadline).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=timezone.utc)
+        if due < now:
+            overdue[board_id] = overdue.get(board_id, 0) + 1
+
+    # Blocked = an open card that has an edge from an open blocker.
+    blocker = aliased(Card)
+    blocked: dict[int, int] = dict(
+        db.execute(
+            select(Card.board_id, func.count(func.distinct(Card.id)))
+            .join(CardDependency, CardDependency.blocked_id == Card.id)
+            .join(blocker, blocker.id == CardDependency.blocker_id)
+            .where(
+                *live,
+                Card.column != "done",
+                blocker.column != "done",
+                blocker.deleted_at.is_(None),
+            )
+            .group_by(Card.board_id)
+        ).all()
+    )
+
+    # Oldest in-progress: age from the card's latest move into in_progress, falling
+    # back to creation when it entered without a recorded move (as aging_wip does).
+    entered = (
+        select(Activity.entity_id, func.max(Activity.ts).label("ts"))
+        .where(
+            Activity.board_id.in_(ids),
+            Activity.entity_type == "card",
+            Activity.action == "moved",
+            Activity.to_column == "in_progress",
+        )
+        .group_by(Activity.entity_id)
+        .subquery()
+    )
+    oldest: dict[int, datetime] = dict(
+        db.execute(
+            select(
+                Card.board_id,
+                func.min(func.coalesce(entered.c.ts, Card.created_at)),
+            )
+            .outerjoin(entered, entered.c.entity_id == Card.id)
+            .where(*live, Card.column == "in_progress")
+            .group_by(Card.board_id)
+        ).all()
+    )
+
+    last_activity: dict[int, datetime] = dict(
+        db.execute(
+            select(Activity.board_id, func.max(Activity.ts))
+            .where(Activity.board_id.in_(ids))
+            .group_by(Activity.board_id)
+        ).all()
+    )
+
+    current: dict[int, Cycle] = {}
+    for cycle in db.scalars(
+        select(Cycle)
+        .where(
+            Cycle.board_id.in_(ids),
+            Cycle.closed_at.is_(None),
+            Cycle.starts_on.is_not(None),
+            Cycle.starts_on <= now,
+            or_(Cycle.ends_on.is_(None), Cycle.ends_on > now),
+        )
+        .order_by(Cycle.starts_on)
+    ):
+        current[cycle.board_id] = cycle  # latest-starting wins
+
+    def age(started: datetime | None) -> int | None:
+        if started is None:
+            return None
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        return max(0, int((now - started).total_seconds()))
+
+    return [
+        BoardSummary(
+            id=b.id,
+            name=b.name,
+            key=b.key,
+            lifecycle=b.lifecycle,
+            workspace_id=b.workspace_id,
+            counts=counts[b.id],
+            blocked=blocked.get(b.id, 0),
+            needs_human=needs_human.get(b.id, 0),
+            overdue_decisions=overdue.get(b.id, 0),
+            oldest_in_progress_seconds=age(oldest.get(b.id)),
+            last_activity_at=last_activity.get(b.id),
+            current_cycle=(
+                BoardSummaryCycle(
+                    id=current[b.id].id,
+                    name=current[b.id].name,
+                    starts_on=current[b.id].starts_on,
+                    ends_on=current[b.id].ends_on,
+                )
+                if b.id in current
+                else None
+            ),
+        )
+        for b in boards
+    ]
 
 
 @router.get("/{board_id}", response_model=BoardRead)

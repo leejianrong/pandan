@@ -67,6 +67,7 @@ Lists are scoped to what you can reach, so `GET /api/v1/boards` returns your boa
 
 | Method | Path | Notes |
 | --- | --- | --- |
+| `GET` | `/api/v1/boards/summary` | One row per board you can see, for a portfolio view: card counts by column, `blocked`, `needs_human` and `overdue_decisions` tallies, the age of the longest-running in-progress card, last activity, and the cycle running now. Takes a repeatable `lifecycle` filter. A fixed number of queries however many boards you have. |
 | `GET` | `/api/v1/needs-you` | Every card flagged for a human on any board you can read, with its note or [decision](../cli/writing.md#ask-a-question-with-choices), its board and how long it has waited, most urgent first (a pending decision's deadline, then card priority, then age). Answer through `POST /cards/{id}/resolve`; an answered card drops off. Honours a token's board allow-list. |
 | `GET` | `/api/v1/me` | Returns `{id, email}`. The one `/api/v1` route with no board, so it answers `200` or `401` and never `403`. |
 
