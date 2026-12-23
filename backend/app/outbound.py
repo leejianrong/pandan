@@ -98,6 +98,35 @@ def queue_delivery(db: Session, notification: Notification, board) -> None:
     )
 
 
+# A decision's answer (PAN-271) rides the same signed channel, but it is a *control*
+# signal a waiting agent acts on, so unlike a notification it is never throttled away
+# and retries by default (``OUTBOUND_WEBHOOK_DECISION_RETRIES``, default 3).
+DECISION_ANSWERED_EVENT = "decision.answered"
+_EVENTS_KEY = "_kanban_outbound_events"
+
+
+def queue_event(db: Session, board, event_name: str, payload: dict) -> None:
+    """Queue a signed, non-throttled POST of ``payload`` as ``event_name``, sent after
+    ``db`` commits. Same opt-in gate and signing as :func:`queue_delivery`."""
+    if not (board.outbound_webhook_enabled and board.outbound_webhook_url):
+        return
+    db.info.setdefault(_EVENTS_KEY, []).append(
+        (event_name, payload, board.outbound_webhook_url, board.outbound_webhook_secret or "")
+    )
+
+
+def _deliver_event(event_name: str, payload: dict, url: str, secret: str) -> None:
+    body = json.dumps(
+        {"event": event_name, **payload}, separators=(",", ":"), sort_keys=True
+    ).encode()
+    headers = {
+        "Content-Type": "application/json",
+        EVENT_HEADER: event_name,
+        SIGNATURE_HEADER: sign(secret, body),
+    }
+    _post(url, body, headers, retries=_int_env("OUTBOUND_WEBHOOK_DECISION_RETRIES", 3))
+
+
 def _build_payload(notification: Notification) -> dict:
     """The small JSON body we sign + send. ``created_at`` is read from the committed
     row (falling back to now() if unavailable — delivery is best-effort)."""
@@ -119,13 +148,16 @@ def _build_payload(notification: Notification) -> dict:
     }
 
 
-def _post(url: str, body: bytes, headers: dict[str, str]) -> None:
+def _post(
+    url: str, body: bytes, headers: dict[str, str], *, retries: int | None = None
+) -> None:
     """POST ``body`` with a short timeout and an optional bounded retry/backoff.
 
     Swallows every error (network, timeout, non-2xx) — outbound delivery is
     best-effort and must never surface to the caller. Logs each outcome.
     """
-    retries = _int_env("OUTBOUND_WEBHOOK_RETRIES", 0)
+    if retries is None:
+        retries = _int_env("OUTBOUND_WEBHOOK_RETRIES", 0)
     timeout = _float_env("OUTBOUND_WEBHOOK_TIMEOUT", 3.0)
     attempt = 0
     while True:
@@ -187,6 +219,12 @@ def _dispatch_after_commit(session: Session) -> None:
     delivery is individually guarded so one failure can't stop the others — and, being
     post-commit, none of it can roll back or block the already-committed mutation.
     """
+    events = session.info.pop(_EVENTS_KEY, None)
+    for event_name, payload, url, secret in events or []:
+        try:
+            _deliver_event(event_name, payload, url, secret)
+        except Exception:  # noqa: BLE001 — never let delivery break the request
+            logger.exception("outbound event delivery raised (non-fatal)")
     pending = session.info.pop(_SESSION_KEY, None)
     if not pending:
         return

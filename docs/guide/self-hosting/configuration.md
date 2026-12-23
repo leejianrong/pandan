@@ -115,6 +115,7 @@ database column widths, which is why an over-long field is a clean `422` rather 
 | `OUTBOUND_WEBHOOK_TIMEOUT` | `3.0` | Seconds per outbound attempt. |
 | `OUTBOUND_WEBHOOK_RETRIES` | `0` | Extra attempts after the first. |
 | `OUTBOUND_WEBHOOK_MIN_INTERVAL` | `1.0` | Per-board throttle in seconds, so a burst cannot hammer your endpoint. In-process, resets on restart. |
+| `OUTBOUND_WEBHOOK_DECISION_RETRIES` | `3` | Extra attempts for a `decision.answered` event only (see below). |
 
 Inbound auto-sync is opt-in per board. The outbound webhook is configured per board too, with a
 write-only secret. Both are covered in [GitHub auto-sync](github-autosync.md) and
@@ -124,6 +125,35 @@ write-only secret. Both are covered in [GitHub auto-sync](github-autosync.md) an
 
     It fires after the transaction commits, so a slow or failing endpoint is logged and swallowed. It
     cannot roll back the mutation that triggered it. There is no retry queue.
+
+### The `decision.answered` event
+
+When a person answers a [decision](../cli/writing.md#ask-a-question-with-choices) on a board that has
+the outbound webhook enabled, Pandan sends one more event, so whoever is waiting on the answer hears it
+at once. It uses the same signature (`X-Hub-Signature-256`) and sets `X-Kanban-Event: decision.answered`.
+Unlike a notification it is **never throttled** and is **retried** (`OUTBOUND_WEBHOOK_DECISION_RETRIES`,
+with backoff) if the endpoint fails. It is sent once per answer; `id` is stable across retries so a
+receiver can de-duplicate.
+
+```json
+{
+  "event": "decision.answered",
+  "id": "decision-1234-2026-12-23T10:00:00+00:00",
+  "decision": {
+    "card_id": 1234,
+    "ticket": "KAN-1234",
+    "board_id": 5,
+    "question": "Break the flag contract?",
+    "options": ["keep", "break"],
+    "answer": "keep",
+    "answer_note": "Revisit in Q2",
+    "answered_at": "2026-12-23T10:00:00+00:00",
+    "actor": { "user_id": "…", "label": "you@example.com", "kind": "human" }
+  }
+}
+```
+
+Delivery is still best-effort and in-process: a failure after the last retry is logged, not queued.
 
 ## Observability
 

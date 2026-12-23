@@ -300,3 +300,95 @@ def test_clearing_the_url_via_null_disables_delivery(owner, receiver):
     card = _card(owner)
     owner.patch(f"{CARDS}/{card['id']}", json={"assignee": "agent:foo"})
     assert receiver.requests == []
+
+
+# --- decision.answered (PAN-271) --------------------------------------------
+
+
+def test_answering_a_decision_posts_a_signed_decision_answered_event(owner, receiver):
+    board_id = owner.get(BOARDS).json()[0]["id"]
+    _configure_webhook(
+        owner,
+        board_id,
+        outbound_webhook_url=receiver.url,
+        outbound_webhook_secret=SECRET,
+        outbound_webhook_enabled=True,
+    )
+    card = _card(owner)
+    owner.post(
+        f"{CARDS}/{card['id']}/needs-human",
+        json={"decision": {"question": "Which?", "options": ["a", "b"]}},
+    )
+    receiver.requests.clear()  # the needs_human notification also fired; ignore it
+
+    r = owner.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "b", "note": "because"})
+    assert r.status_code == 200, r.text
+
+    assert len(receiver.requests) == 1  # delivered once
+    req = receiver.requests[0]
+    expected = "sha256=" + hmac.new(SECRET.encode(), req["raw"], hashlib.sha256).hexdigest()
+    assert req["headers"]["x-hub-signature-256"] == expected
+    assert req["headers"]["x-kanban-event"] == "decision.answered"
+    body = json.loads(req["raw"])
+    assert body["event"] == "decision.answered"
+    d = body["decision"]
+    assert (d["card_id"], d["answer"], d["answer_note"]) == (card["id"], "b", "because")
+    assert d["options"] == ["a", "b"] and d["question"] == "Which?"
+    assert d["actor"]["kind"] == "human" and d["actor"]["label"]
+    assert body["id"].startswith(f"decision-{card['id']}-")
+
+
+def test_the_answer_event_is_not_dropped_by_the_throttle(owner, receiver, monkeypatch):
+    """A notification inside the min-interval window is skipped; an answer must not be."""
+    monkeypatch.setenv("OUTBOUND_WEBHOOK_MIN_INTERVAL", "60")
+    board_id = owner.get(BOARDS).json()[0]["id"]
+    _configure_webhook(
+        owner,
+        board_id,
+        outbound_webhook_url=receiver.url,
+        outbound_webhook_secret=SECRET,
+        outbound_webhook_enabled=True,
+    )
+    card = _card(owner)
+    # This flag's notification consumes the throttle window.
+    owner.post(
+        f"{CARDS}/{card['id']}/needs-human",
+        json={"decision": {"question": "Which?", "options": ["a", "b"]}},
+    )
+    receiver.requests.clear()
+    owner.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "a"})
+    assert [r["headers"]["x-kanban-event"] for r in receiver.requests] == ["decision.answered"]
+
+
+def test_a_failed_answer_delivery_is_retried_and_never_breaks_the_answer(owner, monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("OUTBOUND_WEBHOOK_DECISION_RETRIES", "2")
+    attempts = []
+
+    def flaky(url, **kw):
+        attempts.append(url)
+        if len(attempts) < 3:
+            raise httpx.ConnectError("down")
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr("app.outbound.httpx.post", flaky)
+    monkeypatch.setattr("app.outbound.time.sleep", lambda s: None)
+    board_id = owner.get(BOARDS).json()[0]["id"]
+    _configure_webhook(
+        owner,
+        board_id,
+        outbound_webhook_url="http://127.0.0.1:9/hook",
+        outbound_webhook_secret=SECRET,
+        outbound_webhook_enabled=True,
+    )
+    card = _card(owner)
+    owner.post(
+        f"{CARDS}/{card['id']}/needs-human",
+        json={"decision": {"question": "Which?", "options": ["a", "b"]}},
+    )
+    attempts.clear()
+
+    r = owner.post(f"{CARDS}/{card['id']}/resolve", json={"answer": "a"})
+    assert r.status_code == 200
+    assert len(attempts) == 3  # two failures, then success
