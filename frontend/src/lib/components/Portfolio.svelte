@@ -3,7 +3,13 @@
   // filterable by lifecycle state. One request (GET /boards/summary) feeds every row;
   // clicking a row opens that board.
   import { onMount } from "svelte";
-  import { BOARD_LIFECYCLES, listBoardsSummary, type BoardLifecycle, type BoardSummary } from "../api";
+  import {
+    BOARD_LIFECYCLES,
+    listBoardsSummary,
+    type BoardLifecycle,
+    type BoardSummary,
+    type HealthThresholds,
+  } from "../api";
   import { setActiveBoard } from "../board.svelte";
   import { ago, rankByAttention } from "../portfolio";
 
@@ -15,15 +21,44 @@
   // Archived projects are hidden until asked for.
   let shown = $state<Set<BoardLifecycle>>(new Set(BOARD_LIFECYCLES.filter((s) => s !== "archived")));
 
-  onMount(async () => {
+  // Health thresholds (PAN-261): the user's own, remembered in this browser and sent
+  // with each read — the server judges, so the CLI/MCP will see the same signals.
+  const DEFAULTS: HealthThresholds = { stale_days: 14, wip_limit: 5, blocked_days: 7, ci_days: 3 };
+  const KEY = "pandan.portfolio.thresholds";
+  function stored(): HealthThresholds {
     try {
-      rows = await listBoardsSummary();
+      return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    } catch {
+      return { ...DEFAULTS };
+    }
+  }
+  let thresholds = $state<HealthThresholds>(stored());
+  const FIELDS: { key: keyof HealthThresholds; label: string }[] = [
+    { key: "stale_days", label: "Stale after (days)" },
+    { key: "wip_limit", label: "WIP limit" },
+    { key: "blocked_days", label: "Blocked too long (days)" },
+    { key: "ci_days", label: "CI failure window (days)" },
+  ];
+
+  async function load() {
+    try {
+      rows = await listBoardsSummary(thresholds);
+      error = null;
     } catch (e) {
       error = e instanceof Error ? e.message : "Failed to load";
     } finally {
       loading = false;
     }
-  });
+  }
+  onMount(load);
+
+  function saveThreshold(key: keyof HealthThresholds, raw: string) {
+    const n = Math.floor(Number(raw));
+    if (!Number.isFinite(n) || n < 1) return;
+    thresholds = { ...thresholds, [key]: n };
+    localStorage.setItem(KEY, JSON.stringify(thresholds));
+    load();
+  }
 
   const visible = $derived(rankByAttention(rows.filter((r) => shown.has(r.lifecycle))));
 
@@ -57,6 +92,21 @@
     {/each}
   </div>
 
+  <details class="portfolio-thresholds">
+    <summary>Health thresholds</summary>
+    {#each FIELDS as f (f.key)}
+      <label>
+        {f.label}
+        <input
+          type="number"
+          min="1"
+          value={thresholds[f.key]}
+          onchange={(e) => saveThreshold(f.key, e.currentTarget.value)}
+        />
+      </label>
+    {/each}
+  </details>
+
   {#if loading}
     <p class="hint">Loading…</p>
   {:else if error}
@@ -77,6 +127,11 @@
               {#if b.overdue_decisions}<span class="portfolio-flag danger">{b.overdue_decisions} overdue</span>{/if}
               {#if b.needs_human}<span class="portfolio-flag warn">{b.needs_human} needs you</span>{/if}
               {#if b.blocked}<span class="portfolio-flag">{b.blocked} blocked</span>{/if}
+              {#each b.signals as sig (sig.code)}
+                <span class="portfolio-flag signal" data-signal={sig.code} title={sig.reason}>
+                  {sig.reason}
+                </span>
+              {/each}
             </span>
             <span class="portfolio-counts" title="to do / in progress / done">
               {b.counts.todo ?? 0} · {b.counts.in_progress ?? 0} · {b.counts.done ?? 0}

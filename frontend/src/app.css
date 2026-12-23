@@ -3535,3 +3535,21 @@ button.primary:disabled {
     gap: 0.3rem;
   }
 }
+.portfolio-thresholds {
+  margin-bottom: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.portfolio-thresholds label {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85em;
+}
+.portfolio-thresholds input {
+  width: 6rem;
+}
+.portfolio-flag.signal {
+  border-style: dashed;
+}

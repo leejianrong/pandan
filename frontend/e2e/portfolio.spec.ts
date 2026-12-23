@@ -37,3 +37,23 @@ test("needs-you projects come first, archived are hidden until asked for", async
   await page.locator(`.portfolio-row[data-board-id="${calm}"]`).click();
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
 });
+
+// PAN-261: a signal shows its reason on the row, and the threshold that trips it is editable.
+test("lowering the WIP limit flags a busy project with its reason", async ({ page }) => {
+  await openFreshBoard(page);
+  const busy = await makeBoard(page, uniqueTitle("busy"));
+  for (const t of ["a", "b"]) {
+    const card = await (
+      await page.request.post("/api/v1/cards", { data: { title: t, board_id: busy } })
+    ).json();
+    await page.request.post(`/api/v1/cards/${card.id}/move`, { data: { column: "in_progress" } });
+  }
+  await openAccountMenuView(page, "Portfolio");
+  const row = page.locator(`.portfolio-row[data-board-id="${busy}"]`);
+  await expect(row.locator('[data-signal="over_wip"]')).toHaveCount(0);
+
+  await page.getByText("Health thresholds").click();
+  await page.getByLabel("WIP limit").fill("1");
+  await page.getByLabel("WIP limit").blur();
+  await expect(row.locator('[data-signal="over_wip"]')).toContainText("2 in progress (limit 1)");
+});

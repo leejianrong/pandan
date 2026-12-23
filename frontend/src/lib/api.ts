@@ -577,13 +577,23 @@ export interface BoardSummary {
   blocked: number;
   needs_human: number;
   overdue_decisions: number;
+  signals: { code: "stale" | "over_wip" | "blocked_too_long" | "ci_failing"; reason: string }[];
   oldest_in_progress_seconds: number | null;
   last_activity_at: string | null;
   current_cycle: { id: number; name: string; starts_on: string | null; ends_on: string | null } | null;
 }
 
-export async function listBoardsSummary(): Promise<BoardSummary[]> {
-  const res = await fetch(`${API}/boards/summary`);
+// The portfolio's health thresholds (PAN-261), all in the same units the API takes.
+export interface HealthThresholds {
+  stale_days: number;
+  wip_limit: number;
+  blocked_days: number;
+  ci_days: number;
+}
+
+export async function listBoardsSummary(t?: HealthThresholds): Promise<BoardSummary[]> {
+  const qs = t ? `?${new URLSearchParams(Object.entries(t).map(([k, v]) => [k, String(v)]))}` : "";
+  const res = await fetch(`${API}/boards/summary${qs}`);
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
   return res.json();
 }
