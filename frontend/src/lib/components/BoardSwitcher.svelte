@@ -13,6 +13,7 @@
   } from "../board.svelte";
   import { DropdownMenu, Select, TextInput } from "./ui";
   import type { MenuItem, SelectOption } from "./ui";
+  import { BOARD_LIFECYCLES, type BoardLifecycle } from "../api";
   import { workspaceStore } from "../workspaces.svelte";
 
   import type { Board, Role } from "../api";
@@ -24,6 +25,12 @@
   // workspaces the caller belongs to are offered — the API 403s on any other workspace_id,
   // so restricting the options here means that 403 can never actually happen.
   let workspaceId = $state("");
+  // The project's lifecycle state (PAN-257).
+  let lifecycle = $state<BoardLifecycle>("active");
+  const lifecycleOptions: SelectOption[] = BOARD_LIFECYCLES.map((v) => ({
+    value: v,
+    label: v[0].toUpperCase() + v.slice(1),
+  }));
   let busy = $state(false);
 
   const workspaceOptions = $derived<SelectOption[]>([
@@ -66,12 +73,14 @@
   function startCreate() {
     name = "";
     workspaceId = "";
+    lifecycle = "active";
     mode = "creating";
   }
   function startRename() {
     const b = activeBoard();
     name = b?.name ?? "";
     workspaceId = b?.workspace_id != null ? String(b.workspace_id) : "";
+    lifecycle = b?.lifecycle ?? "active";
     mode = "renaming";
   }
   function cancel() {
@@ -87,7 +96,7 @@
       if (!trimmed) return;
       busy = true;
       try {
-        await addBoard(trimmed, workspaceId ? Number(workspaceId) : null);
+        await addBoard(trimmed, workspaceId ? Number(workspaceId) : null, lifecycle);
         cancel();
       } finally {
         busy = false;
@@ -97,7 +106,7 @@
       if (!b || !trimmed) return;
       busy = true;
       try {
-        await editBoard(b.id, trimmed, workspaceId ? Number(workspaceId) : null);
+        await editBoard(b.id, trimmed, workspaceId ? Number(workspaceId) : null, lifecycle);
         cancel();
       } finally {
         busy = false;
@@ -138,6 +147,9 @@
           options={workspaceOptions}
           placeholder="No workspace"
         />
+      </div>
+      <div class="board-workspace-select">
+        <Select aria-label="Lifecycle" bind:value={lifecycle} options={lifecycleOptions} />
       </div>
       <button type="submit" class="primary" disabled={!name.trim() || busy}>
         {mode === "creating" ? "Create" : "Save"}

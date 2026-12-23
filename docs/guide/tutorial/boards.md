@@ -106,7 +106,9 @@ pandan board delete 5
 
 ## Board settings
 
-Beyond the name, a board carries integration settings, all off by default:
+Beyond the name, a board has a **lifecycle** state (active, maintenance, incubating, paused or
+archived; new boards are active) that you set in the same form as the name, and integration settings,
+all off by default:
 
 - **GitHub auto-sync**, which moves cards when a pull request that references them opens or merges. Two
   switches: whether to sync at all, and whether a merge advances a card to `done`. Setup is in

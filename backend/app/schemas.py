@@ -712,6 +712,16 @@ class EpicTrashRead(EpicRead):
     deleted_at: datetime
 
 
+class BoardLifecycle(str, Enum):
+    """Where a project stands (PAN-257). ``active`` is the default."""
+
+    active = "active"
+    maintenance = "maintenance"
+    incubating = "incubating"
+    paused = "paused"
+    archived = "archived"
+
+
 class BoardCreate(BaseModel):
     """Create a board (M3 V7, ADR 0012). The owner is set from the session, not the
     request body.
@@ -733,6 +743,7 @@ class BoardCreate(BaseModel):
 
     name: Annotated[str, Field(min_length=1, max_length=MAX_NAME_LEN)]
     key: Annotated[str | None, Field(max_length=MAX_BOARD_KEY_LEN)] = None
+    lifecycle: BoardLifecycle = BoardLifecycle.active
     workspace_id: int | None = None
 
     @field_validator("name")
@@ -769,6 +780,7 @@ class BoardUpdate(BaseModel):
 
     name: Annotated[str | None, Field(max_length=MAX_NAME_LEN)] = None
     key: Annotated[str | None, Field(max_length=MAX_BOARD_KEY_LEN)] = None
+    lifecycle: BoardLifecycle | None = None
     autosync_enabled: bool | None = None
     autosync_advance_to_done: bool | None = None
     outbound_webhook_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
@@ -783,6 +795,15 @@ class BoardUpdate(BaseModel):
     def name_non_empty(cls, v: str | None) -> str | None:
         if v is not None and not v.strip():
             raise ValueError("name must not be empty")
+        return v
+
+    @field_validator("lifecycle")
+    @classmethod
+    def lifecycle_not_null(cls, v: BoardLifecycle | None) -> BoardLifecycle | None:
+        # Unlike the webhook fields, a board always has a lifecycle: omit it to leave
+        # it alone, but an explicit null is a mistake, not a clear.
+        if v is None:
+            raise ValueError("lifecycle must be one of the states (omit it to leave it)")
         return v
 
     @field_validator("outbound_webhook_url", "outbound_webhook_secret")
@@ -826,6 +847,8 @@ class BoardRead(BaseModel):
     # owner, not globally (ADR 0020), so this value alone does not identify a board
     # across users; the canonical ``KAN-…`` ticket remains the cross-board address.
     key: str
+    # PAN-257: active | maintenance | incubating | paused | archived.
+    lifecycle: BoardLifecycle = BoardLifecycle.active
     # The owning user (UUID), or null for an unclaimed board (e.g. the migrated
     # default board). Server-enforced ownership checks arrive in V8.
     owner_id: uuid.UUID | None

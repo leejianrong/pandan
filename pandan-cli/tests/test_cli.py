@@ -118,8 +118,8 @@ class FakeClient:
     def delete_card(self, card_id):
         return self._call("delete_card", card_id=card_id)
 
-    def list_boards(self):
-        return self._call("list_boards")
+    def list_boards(self, **kw):
+        return self._call("list_boards", **kw)
 
     def create_board(self, name, **kw):
         return self._call("create_board", name=name, **kw)
@@ -2005,7 +2005,7 @@ def test_board_create_passes_name(monkeypatch, env):
     # and an omitted workspace keeps the board personal, so the normal create is still
     # a one-argument call from the user's point of view.
     assert fake.calls == [
-        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": None})
+        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": None, "lifecycle": None})
     ]
 
 
@@ -2015,7 +2015,10 @@ def test_board_create_passes_an_explicit_key(monkeypatch, env):
     fake = patch_client(monkeypatch, FakeClient(result=BOARD))
     assert cli.run(["board", "create", "Engineering", "--key", "ENG"]) == 0
     assert fake.calls == [
-        ("create_board", {"name": "Engineering", "key": "ENG", "workspace_id": None})
+        (
+            "create_board",
+            {"name": "Engineering", "key": "ENG", "workspace_id": None, "lifecycle": None},
+        )
     ]
 
 
@@ -2025,7 +2028,7 @@ def test_board_create_passes_an_explicit_workspace(monkeypatch, env):
     fake = patch_client(monkeypatch, FakeClient(result=BOARD))
     assert cli.run(["board", "create", "Roadmap", "--workspace", "9"]) == 0
     assert fake.calls == [
-        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": 9})
+        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": 9, "lifecycle": None})
     ]
 
 
@@ -2166,6 +2169,7 @@ def test_board_update_sends_only_the_flags_passed(monkeypatch, env):
             "board_id": 5,
             "name": "Pandan Roadmap",
             "key": None,
+            "lifecycle": None,
             "autosync_enabled": None,
             "autosync_advance_to_done": None,
             "outbound_webhook_url": None,
@@ -2190,6 +2194,7 @@ def test_board_update_carries_the_whole_outbound_webhook_trio(monkeypatch, env):
             "board_id": 5,
             "name": None,
             "key": None,
+            "lifecycle": None,
             "autosync_enabled": None,
             "autosync_advance_to_done": None,
             "outbound_webhook_url": "https://hooks.example/pandan",
@@ -2267,6 +2272,7 @@ def test_board_update_autosync_does_not_disturb_the_webhook_trio(monkeypatch, en
             "board_id": 5,
             "name": None,
             "key": None,
+            "lifecycle": None,
             "autosync_enabled": True,
             "autosync_advance_to_done": True,
             "outbound_webhook_url": None,
@@ -2289,6 +2295,7 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "--name", "Pandan Roadmap",
         "--key", "PDN",
         "--workspace", "9",
+        "--lifecycle", "paused",
         "--autosync-enabled",
         "--autosync-advance-to-done",
         "--outbound-webhook-url", "https://hooks.example/pandan",
@@ -2300,6 +2307,7 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
     assert set(sent) - {"board_id"} == {
         "name",
         "key",
+        "lifecycle",
         "autosync_enabled",
         "autosync_advance_to_done",
         "outbound_webhook_url",
@@ -5779,3 +5787,22 @@ def test_card_block_shows_a_pending_decision():
     assert "decision (pending): Which?" in out
     assert "options:\ta | b" in out
     assert "recommended:\ta" in out and "if it waits:\tblocked" in out
+
+
+def test_board_lifecycle_flags_reach_the_client(monkeypatch, env):
+    """PAN-257: set on create/update, and filter list (repeatable)."""
+    fake = patch_client(monkeypatch, FakeClient(result=BOARD))
+    assert cli.run(["board", "create", "Roadmap", "--lifecycle", "incubating"]) == 0
+    assert fake.calls[0][1]["lifecycle"] == "incubating"
+    fake = patch_client(monkeypatch, FakeClient(result=BOARD_WITH_WEBHOOK))
+    assert cli.run(["board", "update", "5", "--lifecycle", "archived"]) == 0
+    assert fake.calls[0][1]["lifecycle"] == "archived"
+    fake = patch_client(monkeypatch, FakeClient(result=[]))
+    assert cli.run(["board", "list", "--lifecycle", "active", "--lifecycle", "paused"]) == 0
+    assert fake.calls == [("list_boards", {"lifecycle": ["active", "paused"]})]
+
+
+def test_board_lifecycle_rejects_an_unknown_state(monkeypatch, env):
+    patch_client(monkeypatch, FakeClient(result=BOARD))
+    with pytest.raises(SystemExit):
+        cli.run(["board", "update", "5", "--lifecycle", "dormant"])

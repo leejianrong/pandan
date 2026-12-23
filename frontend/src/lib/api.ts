@@ -224,9 +224,20 @@ export interface EpicCreate {
 }
 
 // A board owns a set of cards + epics (M3 V7). owner_id is a user UUID or null.
+// Where a project stands (PAN-257). Mirrors the API's BoardLifecycle.
+export const BOARD_LIFECYCLES = [
+  "active",
+  "maintenance",
+  "incubating",
+  "paused",
+  "archived",
+] as const;
+export type BoardLifecycle = (typeof BOARD_LIFECYCLES)[number];
+
 export interface Board {
   id: number;
   name: string;
+  lifecycle?: BoardLifecycle;
   // The board's short ref prefix — the `ENG` in a board-local `ENG-14` (M8 V51,
   // KAN-972). Unique per OWNER, not globally, so this alone does not identify a
   // board across users; `ticket_number` stays the cross-board address. Nothing
@@ -249,6 +260,7 @@ export interface BoardCreate {
   // Optional: omit and the server derives one from the name, suffixing on
   // collision, so a create never fails on naming.
   key?: string;
+  lifecycle?: BoardLifecycle;
   // Optional: link the new board to a workspace the caller is a member of (403 if
   // not). Omitted → NULL, a personal board (today's unchanged default).
   workspace_id?: number | null;
@@ -257,6 +269,7 @@ export interface BoardCreate {
 export interface BoardUpdate {
   name?: string;
   key?: string;
+  lifecycle?: BoardLifecycle;
   // Set or clear (null) the board's workspace link. Omitted → unchanged.
   workspace_id?: number | null;
 }

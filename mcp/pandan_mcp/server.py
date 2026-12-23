@@ -203,17 +203,24 @@ def warmup() -> dict[str, Any]:
 
 
 @mcp.tool()
-def list_boards(fields: list[str] | None = None) -> dict[str, Any]:
+def list_boards(
+    fields: list[str] | None = None, lifecycle: list[str] | None = None
+) -> dict[str, Any]:
     """List the boards you own. Call this first to discover which boards you can
     target with ``board_id`` on the other tools. A row also carries autosync and
     outbound-webhook settings a discovery call rarely reads, so pass
-    ``fields=["id","name"]`` (−84%). No ``full``: a board has no free text."""
-    return shape(_client_instance().list_boards(), fields=fields)
+    ``fields=["id","name"]`` (−84%). No ``full``: a board has no free text. ``lifecycle``
+    keeps only boards in those states (``active``/``maintenance``/``incubating``/
+    ``paused``/``archived``); omit it for all."""
+    return shape(_client_instance().list_boards(lifecycle=lifecycle), fields=fields)
 
 
 @mcp.tool()
 def create_board(
-    name: str, key: str | None = None, workspace_id: int | None = None
+    name: str,
+    key: str | None = None,
+    workspace_id: int | None = None,
+    lifecycle: str | None = None,
 ) -> dict[str, Any]:
     """Create a new board owned by you; returns it (including its id and key).
 
@@ -227,8 +234,11 @@ def create_board(
     ``workspace_id`` (M9 V67; renamed from ``team_id`` by ADR 0023, KAN-1723) optionally
     links the board to a workspace you belong to — call ``list_workspaces`` to find
     one. 403 if you aren't a member (uniformly for an unknown id too). Omit it and the
-    board stays personal (``workspace_id: null``)."""
-    return _client_instance().create_board(name, key=key, workspace_id=workspace_id)
+    board stays personal (``workspace_id: null``). ``lifecycle`` is the project's state —
+    ``active`` (default), ``maintenance``, ``incubating``, ``paused`` or ``archived``."""
+    return _client_instance().create_board(
+        name, key=key, workspace_id=workspace_id, lifecycle=lifecycle
+    )
 
 
 @mcp.tool()
@@ -243,6 +253,7 @@ def update_board(
     board_id: int,
     name: str | None = None,
     key: str | None = None,
+    lifecycle: str | None = None,
     autosync_enabled: bool | None = None,
     autosync_advance_to_done: bool | None = None,
     outbound_webhook_url: str | None = None,
@@ -251,6 +262,7 @@ def update_board(
     workspace_id: int | None = None,
 ) -> dict[str, Any]:
     """Update a board's settings (only the arguments you pass are changed): ``name``;
+    ``lifecycle`` (``active``/``maintenance``/``incubating``/``paused``/``archived``);
     ``key`` (the board-local ref prefix — safe to change, since nothing about a card
     is stored per key and the canonical ``KAN-…`` ticket never moves; 422 if malformed
     or reserved, 409 if another of your boards uses it);
@@ -269,6 +281,7 @@ def update_board(
         board_id,
         name=name,
         key=key,
+        lifecycle=lifecycle,
         autosync_enabled=autosync_enabled,
         autosync_advance_to_done=autosync_advance_to_done,
         outbound_webhook_url=outbound_webhook_url,
