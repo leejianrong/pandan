@@ -2,7 +2,7 @@
   // Agent personal-access-token management (M3 V9, ADR 0014): create a named
   // token (secret revealed once), see your tokens' metadata, and revoke them.
   import { KeyRound, Link2, Plus, Trash2 } from "lucide-svelte";
-  import type { TokenScope } from "../api";
+  import { TOKEN_LABEL_RE, type TokenScope } from "../api";
   import {
     addToken,
     dismissRevealed,
@@ -14,6 +14,10 @@
   let adding = $state(false);
   let name = $state("");
   let scope = $state<TokenScope>("write");
+  // ADR 0027: an agent token carries a label so activity and comments say who acted.
+  let isAgent = $state(false);
+  let label = $state("");
+  let labelOk = $derived(!isAgent || TOKEN_LABEL_RE.test(label));
   let busy = $state(false);
   let confirmingId = $state<number | null>(null);
   let copied = $state(false);
@@ -23,9 +27,11 @@
     if (!trimmed || busy) return;
     busy = true;
     try {
-      await addToken(trimmed, scope);
+      await addToken(trimmed, scope, isAgent ? label : null);
       name = "";
       scope = "write";
+      isAgent = false;
+      label = "";
       adding = false;
     } finally {
       busy = false;
@@ -108,13 +114,29 @@
           <option value="read">Observer — read-only</option>
         </select>
       </label>
+      <label class="scope-field agent-field">
+        <input type="checkbox" aria-label="Agent token" bind:checked={isAgent} />
+        <span>This token is for an agent</span>
+      </label>
+      {#if isAgent}
+        <input
+          placeholder="Agent label, e.g. alex (required)"
+          aria-label="Agent label"
+          bind:value={label}
+          aria-invalid={label !== "" && !labelOk}
+        />
+        <p class="scope-hint">
+          Lowercase letters, digits and hyphens. Activity and comments will read
+          “{label || "label"}, for you”.
+        </p>
+      {/if}
       <p class="scope-hint">
         {scope === "read"
           ? "Observer tokens can list and read only; any write returns 403."
           : "Operator tokens have your full board access (create, edit, move, delete)."}
       </p>
       <div class="row actions">
-        <button type="submit" class="primary" disabled={!name.trim() || busy}>Create</button>
+        <button type="submit" class="primary" disabled={!name.trim() || !labelOk || (isAgent && !label) || busy}>Create</button>
         <button type="button" class="link" onclick={() => (adding = false)}>Cancel</button>
       </div>
     </form>
@@ -151,6 +173,11 @@
             {#if token.client_name}
               <span class="token-app-badge" title="Issued to a connected app via OAuth">
                 <Link2 size={11} aria-hidden="true" /> connected app
+              </span>
+            {/if}
+            {#if token.kind === "agent"}
+              <span class="token-app-badge" title="An agent token; its actions are attributed to this label">
+                agent · {token.label}
               </span>
             {/if}
             <code class="token-prefix">{token.token_prefix}…</code>

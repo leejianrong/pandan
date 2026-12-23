@@ -974,6 +974,18 @@ class TokenScope(str, Enum):
     write = "write"
 
 
+class TokenKind(str, Enum):
+    """ADR 0027: ``personal`` is a person's own credential; ``agent`` is a labelled
+    agent's. Both resolve to the owning user."""
+
+    personal = "personal"
+    agent = "agent"
+
+
+TOKEN_LABEL_PATTERN = r"^[a-z0-9][a-z0-9-]{0,39}$"
+TokenLabel = Annotated[str, Field(pattern=TOKEN_LABEL_PATTERN)]
+
+
 class TokenCreate(BaseModel):
     """Create a personal access token (M3 V9, ADR 0014). Only a name, an optional
     scope (default ``write`` for back-compat), and an optional expiry; the secret is
@@ -982,6 +994,8 @@ class TokenCreate(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=MAX_NAME_LEN)]
     scope: TokenScope = TokenScope.write
     expires_at: datetime | None = None
+    kind: TokenKind = TokenKind.personal
+    label: TokenLabel | None = None
 
     @field_validator("name")
     @classmethod
@@ -989,6 +1003,14 @@ class TokenCreate(BaseModel):
         if not v.strip():
             raise ValueError("name must not be empty")
         return v
+
+    @model_validator(mode="after")
+    def label_matches_kind(self) -> "TokenCreate":
+        if self.kind is TokenKind.agent and self.label is None:
+            raise ValueError("an agent token requires a label")
+        if self.kind is TokenKind.personal and self.label is not None:
+            raise ValueError("only an agent token takes a label")
+        return self
 
 
 class TokenRead(BaseModel):
@@ -1003,6 +1025,8 @@ class TokenRead(BaseModel):
     created_at: datetime
     last_used_at: datetime | None
     expires_at: datetime | None
+    kind: TokenKind = TokenKind.personal
+    label: str | None = None
     # The connected app's registered name, for a token minted via the OAuth
     # authorization_code/refresh_token grants (ADR 0026, KAN-1736); ``None`` for
     # a self-serve Tokens-UI/device-flow PAT (or a CIMD-issued one — see
@@ -1573,6 +1597,8 @@ class DeviceCodeRequest(BaseModel):
 
     scope: TokenScope = TokenScope.write
     board_ids: list[int] | None = None
+    # ADR 0027: asking for a label makes the minted token an ``agent`` token.
+    label: TokenLabel | None = None
 
 
 class DeviceCodeResponse(BaseModel):
@@ -1605,6 +1631,8 @@ class DeviceAuthorizationRead(BaseModel):
     status: Literal["pending", "approved", "denied"]
     requested_scope: TokenScope
     requested_board_ids: list[int] | None
+    # ADR 0027: set when the CLI asked for an agent token; the consent screen says so.
+    requested_label: str | None = None
     expires_at: datetime
 
 

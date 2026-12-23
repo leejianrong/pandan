@@ -124,6 +124,7 @@ def create_device_code(
             user_code=generate_user_code(),
             requested_scope=payload.scope.value,
             requested_board_ids=payload.board_ids,
+            requested_label=payload.label,
             expires_at=expires_at,
         )
         db.add(row)
@@ -371,6 +372,8 @@ async def poll_device_token(request: Request, db: Session = Depends(get_db)):
         token_hash=token_hash,
         token_prefix=prefix,
         scope=row.requested_scope,
+        kind="agent" if row.requested_label else "personal",
+        label=row.requested_label,
     )
     db.add(pat)
     db.flush()  # assign pat.id before the board-scope rows / device_authorization FK

@@ -88,6 +88,15 @@ class PersonalAccessToken(Base):
         CheckConstraint(
             "scope IN ('read', 'write')", name="ck_personal_access_token_scope"
         ),
+        # ADR 0027: a token is a person's own credential or a labelled agent's.
+        CheckConstraint(
+            "kind IN ('personal', 'agent')", name="ck_personal_access_token_kind"
+        ),
+        # An agent token is always labelled; the label is what history shows.
+        CheckConstraint(
+            "kind = 'personal' OR label IS NOT NULL",
+            name="ck_personal_access_token_agent_label",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -111,6 +120,13 @@ class PersonalAccessToken(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    # ADR 0027: ``personal`` (every token minted before this) or ``agent``. An
+    # agent token still resolves to its owning user (ADR 0014); the kind and label
+    # only make the credential visible. ``label`` is a short slug (``alex``).
+    kind: Mapped[str] = mapped_column(
+        String(16), nullable=False, server_default="personal"
+    )
+    label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # Stamped on each successful auth (a "last used" signal for the UI/audit).
     last_used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -242,6 +258,9 @@ class DeviceAuthorization(Base):
     requested_board_ids: Mapped[list[int] | None] = mapped_column(
         ARRAY(BigInteger), nullable=True
     )
+    # ADR 0027: a label asked for at ``POST /auth/device/code`` makes the PAT minted
+    # on approval an ``agent`` token carrying it; NULL keeps today's ``personal``.
+    requested_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # --- authorization_code-flow-only columns (ADR 0026, KAN-1735); null on
     # every device-flow row, see the class docstring's kind split. ---
     # The requesting OAuth client: an RFC 7591 DCR ``client_id`` or a CIMD URL

@@ -339,3 +339,32 @@ def test_deny_an_already_resolved_code_is_409(login_as, client):
 
     r = alice.post(f"/auth/device/{code['user_code']}/deny")
     assert r.status_code == 409
+
+
+# --- a requested label mints an agent token (ADR 0027, PAN-224) ---------------
+
+
+def test_device_login_with_a_label_mints_a_labelled_agent_token(login_as, client):
+    alice = login_as(*ALICE)
+    alice_id = alice.get("/users/me").json()["id"]
+    device_code = client.post(DEVICE_CODE, json={"label": "alex"}).json()["device_code"]
+    _resolve(client, alice_id, "approved", device_code=device_code)
+    token = client.post(DEVICE_TOKEN, json={"device_code": device_code}).json()["token"]
+
+    mine = [t for t in alice.get("/api/v1/tokens").json() if token.startswith(t["token_prefix"])]
+    assert [(t["kind"], t["label"]) for t in mine] == [("agent", "alex")]
+
+
+def test_device_login_without_a_label_stays_personal(login_as, client):
+    alice = login_as(*ALICE)
+    alice_id = alice.get("/users/me").json()["id"]
+    device_code = client.post(DEVICE_CODE, json={}).json()["device_code"]
+    _resolve(client, alice_id, "approved", device_code=device_code)
+    token = client.post(DEVICE_TOKEN, json={"device_code": device_code}).json()["token"]
+
+    mine = [t for t in alice.get("/api/v1/tokens").json() if token.startswith(t["token_prefix"])]
+    assert [(t["kind"], t["label"]) for t in mine] == [("personal", None)]
+
+
+def test_device_code_rejects_a_malformed_label(client):
+    assert client.post(DEVICE_CODE, json={"label": "Not A Slug"}).status_code == 422

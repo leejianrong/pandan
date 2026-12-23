@@ -61,3 +61,11 @@ server) work on exactly the boards its owner can — no separate agent identity,
 - **Negative / deferred:** no per-token board or read/write **scope** (R4.2), no roles (R3.2) or
   sharing (R3.3), and only a minimal usage signal rather than a full **audit trail** (R5.1) — all
   Later. The transitional `API_TOKENS` SERVICE bypass still exists until V10 removes it.
+
+## Amendment (2026-12-23, PAN-224): kind and label
+
+[ADR 0027](0027-agent-token-scopes.md) adds `kind` (`personal` | `agent`) and `label` to
+`personal_access_token`. Every token minted before it migrates to `personal`. An `agent` token still
+resolves to its owning user, so "every principal is a real user" holds unchanged; the columns only make
+the credential and its label visible. `pandan auth login --label <slug>` and the Tokens UI create agent
+tokens; `pandan auth status` reports the label.

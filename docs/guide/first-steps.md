@@ -79,6 +79,11 @@ token, and you create one in the web UI.
 A token authenticates **as you**. It reaches exactly the boards you can reach and nothing else. A
 board you have no access to returns `403`, and a bad or missing token returns `401`.
 
+If the token is for an agent, tick **This token is for an agent** and give it a short label such as
+`alex` (lowercase letters, digits, hyphens). It still acts as you, but the list marks it as an agent
+token. From the CLI, `pandan auth login --label alex` mints one through the browser flow, and
+`pandan auth status` shows the label of the token you are using.
+
 ## Save the token
 
 Pipe it in. Never type it as an argument.

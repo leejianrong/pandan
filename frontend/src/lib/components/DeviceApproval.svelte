@@ -181,6 +181,12 @@
       <p class="device-user-code">
         Code: <code>{deviceRequest.user_code}</code>
       </p>
+      {#if deviceRequest.requested_label}
+        <p class="scope-hint">
+          This login will create an <strong>agent</strong> token labelled
+          <strong>{deviceRequest.requested_label}</strong>.
+        </p>
+      {/if}
     {/if}
 
     <form

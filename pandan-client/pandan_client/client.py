@@ -202,6 +202,12 @@ class PandanClient:
 
     # --- identity (KAN-530 API / KAN-614 adapter) ---------------------------
 
+    def list_tokens(self) -> list[dict[str, Any]]:
+        """GET ``/api/v1/tokens`` — the caller's own tokens (metadata, never a secret).
+        ``pandan auth status`` matches the configured token's prefix against this to
+        report its kind and label (ADR 0027)."""
+        return self._request("GET", "/tokens").json()
+
     def me(self) -> dict[str, Any]:
         """GET ``/api/v1/me`` — who this credential authenticates as (``id`` + ``email``).
 
@@ -230,12 +236,16 @@ class PandanClient:
     # attaches — there is none yet to send.
 
     def create_device_code(
-        self, *, scope: str = "write", board_ids: list[int] | None = None
+        self,
+        *,
+        scope: str = "write",
+        board_ids: list[int] | None = None,
+        label: str | None = None,
     ) -> dict[str, Any]:
         """``POST /auth/device/code`` — start a device-flow login. A genuine
         failure here (network, 5xx) is exceptional and raises, unlike
         :meth:`poll_device_token`'s expected polling states."""
-        payload = _clean({"scope": scope, "board_ids": board_ids})
+        payload = _clean({"scope": scope, "board_ids": board_ids, "label": label})
         url = self._client.base_url.join("/auth/device/code")
         response = self._client.request("POST", str(url), json=payload)
         if not response.is_success:
