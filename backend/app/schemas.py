@@ -845,6 +845,14 @@ class BoardSummaryCycle(BaseModel):
     ends_on: datetime | None = None
 
 
+class HealthSignal(BaseModel):
+    """A reason a project looks unhealthy (PAN-261): a stable ``code`` for clients to
+    branch on and a human ``reason`` that states the threshold it tripped."""
+
+    code: Literal["stale", "over_wip", "blocked_too_long", "ci_failing"]
+    reason: str
+
+
 class BoardSummary(BaseModel):
     """One board's row in the portfolio summary (PAN-258): enough to rank projects by
     what needs attention without a call per board."""
@@ -865,6 +873,8 @@ class BoardSummary(BaseModel):
     oldest_in_progress_seconds: int | None = None
     # Most recent activity on the board, or null for an untouched one.
     last_activity_at: datetime | None = None
+    # Health flags against the request's thresholds; empty when the project is fine.
+    signals: list[HealthSignal] = []
     # The open cycle running now (starts_on <= now < ends_on), else null. A sprint
     # *goal* is not part of it: cycles have no goal field yet.
     current_cycle: BoardSummaryCycle | None = None

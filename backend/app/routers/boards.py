@@ -60,6 +60,7 @@ from ..models import (
     Card,
     CardDependency,
     Cycle,
+    Notification,
     WorkspaceMember,
 )
 from ..ordering import next_position, renumber_column, select_next_ready_card
@@ -77,6 +78,7 @@ from ..schemas import (
     CardRead,
     ColumnEnum,
     DispatchRequest,
+    HealthSignal,
     PriorityEnum,
 )
 
@@ -279,6 +281,10 @@ def boards_summary(
     lifecycle: list[BoardLifecycle] | None = Query(
         None, description="only boards in these lifecycle states (repeatable)"
     ),
+    stale_days: int = Query(14, ge=1, le=365, description="no activity for this many days"),
+    wip_limit: int = Query(5, ge=1, le=1000, description="more in progress than this"),
+    blocked_days: int = Query(7, ge=1, le=365, description="blocked for at least this long"),
+    ci_days: int = Query(3, ge=1, le=90, description="a CI failure within this many days"),
     db: Session = Depends(get_db),
     principal: User = Depends(get_principal),
 ) -> list[BoardSummary]:
@@ -288,7 +294,15 @@ def boards_summary(
 
     Constant number of queries however many boards there are (each aggregate is one
     ``GROUP BY board_id`` over the visible set), so 100 boards cost the same handful of
-    round-trips as one. Scoped by :func:`visible_board_ids`, like ``GET /boards``."""
+    round-trips as one. Scoped by :func:`visible_board_ids`, like ``GET /boards``.
+
+    **Health signals** (PAN-261) are judged against the four thresholds in the query
+    string, so a caller tunes them per request rather than the server storing them:
+    ``stale`` (an *active* project with no activity for ``stale_days``), ``over_wip``
+    (more than ``wip_limit`` in progress), ``blocked_too_long`` (a card held by an open
+    blocker for ``blocked_days``) and ``ci_failing`` (a CI-failure notification within
+    ``ci_days`` — the only CI record pandan keeps). Archived, paused and incubating
+    projects are never flagged *stale*: being quiet is what they are for."""
     query = select(Board).order_by(Board.id).where(Board.id.in_(visible_board_ids(principal)))
     if lifecycle:
         query = query.where(Board.lifecycle.in_([state.value for state in lifecycle]))
@@ -336,6 +350,31 @@ def boards_summary(
 
     # Blocked = an open card that has an edge from an open blocker.
     blocker = aliased(Card)
+    blocked_since: dict[int, datetime] = dict(
+        db.execute(
+            select(Card.board_id, func.min(CardDependency.created_at))
+            .join(CardDependency, CardDependency.blocked_id == Card.id)
+            .join(blocker, blocker.id == CardDependency.blocker_id)
+            .where(
+                *live,
+                Card.column != "done",
+                blocker.column != "done",
+                blocker.deleted_at.is_(None),
+            )
+            .group_by(Card.board_id)
+        ).all()
+    )
+    ci_failed: set[int] = set(
+        db.scalars(
+            select(Notification.board_id)
+            .where(
+                Notification.board_id.in_(ids),
+                Notification.kind == "ci_failed",
+                Notification.created_at >= now - timedelta(days=ci_days),
+            )
+            .distinct()
+        ).all()
+    )
     blocked: dict[int, int] = dict(
         db.execute(
             select(Card.board_id, func.count(func.distinct(Card.id)))
@@ -405,6 +444,43 @@ def boards_summary(
             started = started.replace(tzinfo=timezone.utc)
         return max(0, int((now - started).total_seconds()))
 
+    def signals(b: Board) -> list[HealthSignal]:
+        out: list[HealthSignal] = []
+        quiet = age(last_activity.get(b.id))
+        if b.lifecycle in ("active", "maintenance") and (
+            quiet is None or quiet > stale_days * 86400
+        ):
+            out.append(
+                HealthSignal(
+                    code="stale",
+                    reason=(
+                        f"no activity in {stale_days}+ days"
+                        if quiet is not None
+                        else "no activity recorded"
+                    ),
+                )
+            )
+        in_progress = counts[b.id]["in_progress"]
+        if in_progress > wip_limit:
+            out.append(
+                HealthSignal(
+                    code="over_wip", reason=f"{in_progress} in progress (limit {wip_limit})"
+                )
+            )
+        held = age(blocked_since.get(b.id))
+        if held is not None and held >= blocked_days * 86400:
+            out.append(
+                HealthSignal(
+                    code="blocked_too_long",
+                    reason=f"blocked for {held // 86400} days (limit {blocked_days})",
+                )
+            )
+        if b.id in ci_failed:
+            out.append(
+                HealthSignal(code="ci_failing", reason=f"CI failed in the last {ci_days} days")
+            )
+        return out
+
     return [
         BoardSummary(
             id=b.id,
@@ -416,6 +492,7 @@ def boards_summary(
             blocked=blocked.get(b.id, 0),
             needs_human=needs_human.get(b.id, 0),
             overdue_decisions=overdue.get(b.id, 0),
+            signals=signals(b),
             oldest_in_progress_seconds=age(oldest.get(b.id)),
             last_activity_at=last_activity.get(b.id),
             current_cycle=(
