@@ -74,6 +74,10 @@ def _detail(response: httpx.Response) -> str:
         detail = body["detail"]
         if isinstance(detail, str):
             return detail
+        # A structured refusal (ADR 0027): {"code", "message", "scope"}.
+        if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+            code = detail.get("code")
+            return f"{detail['message']} [{code}]" if code else detail["message"]
         if isinstance(detail, list):
             formatted = _format_validation_errors(detail)
             if formatted is not None:

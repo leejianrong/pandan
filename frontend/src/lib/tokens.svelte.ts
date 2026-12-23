@@ -9,6 +9,7 @@ import {
   listTokens,
   type Token,
   type TokenCreated,
+  type Column,
   type TokenScope,
 } from "./api";
 
@@ -37,10 +38,14 @@ export async function addToken(
   name: string,
   scope: TokenScope = "write",
   agentLabel: string | null = null,
+  extra: { move_into?: Column[]; approve?: boolean } = {},
 ): Promise<void> {
-  const created = await createToken(
-    agentLabel ? { name, scope, kind: "agent", label: agentLabel } : { name, scope },
-  );
+  const created = await createToken({
+    name,
+    scope,
+    ...(agentLabel ? { kind: "agent" as const, label: agentLabel } : {}),
+    ...extra,
+  });
   tokenStore.revealed = created; // reveal the secret once
   await refetchTokens();
 }

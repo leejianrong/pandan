@@ -60,3 +60,33 @@ test("an agent token needs a label and is marked in the list", async ({ page }) 
   await row.getByRole("button", { name: "Revoke" }).click();
   await expect(row).toHaveCount(0);
 });
+
+// ADR 0027 (PAN-226): scope presets, a move limit, and approve (personal tokens only).
+test("a no-delete token can be limited to some columns and the list says so", async ({ page }) => {
+  await login(page);
+  await page.goto("/");
+  await openAccountMenuView(page, "Tokens");
+
+  const name = uniqueTitle("scoped-token");
+  await page.getByRole("button", { name: "New token" }).click();
+  await page.getByLabel("Token name").fill(name);
+  await page.getByLabel("Token scope").selectOption("write-no-delete");
+  await page.getByLabel("Limit where cards can be moved").check();
+  await page.getByLabel("May move into Done").uncheck();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  const row = page.locator(".token-row", { has: page.getByText(name, { exact: true }) });
+  await expect(row).toContainText("operator · no delete");
+  await expect(row).toContainText("moves into todo, in_progress");
+
+  // Approve is never offered to an agent token.
+  await page.getByRole("button", { name: "New token" }).click();
+  await page.getByLabel("Agent token").check();
+  await expect(page.getByLabel("Can approve")).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await row.getByRole("button", { name: "Revoke" }).click();
+  await expect(row).toHaveCount(0);
+});

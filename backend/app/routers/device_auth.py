@@ -44,6 +44,7 @@ existing credential type (ADR 0024's own framing), not a new storage pattern.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -168,11 +169,19 @@ async def _parse_token_request_body(request: Request) -> dict[str, str]:
     return body if isinstance(body, dict) else {}
 
 
+def app_label(client_name: str | None) -> str:
+    """A connected app's registered name as an agent-token label slug (ADR 0027):
+    lowercase, runs of anything outside ``[a-z0-9]`` collapsed to ``-``, capped at 40."""
+    slug = re.sub(r"[^a-z0-9]+", "-", (client_name or "").lower()).strip("-")[:40].strip("-")
+    return slug or "app"
+
+
 def _mint_access_token(
     db: Session,
     *,
     user_id,
     name: str,
+    label: str,
     scope: str,
     board_ids: list[int] | None,
     client_id: str,
@@ -193,6 +202,10 @@ def _mint_access_token(
     pat = PersonalAccessToken(
         user_id=user_id,
         name=name,
+        # ADR 0027 decision 8: an OAuth-connected app is always an agent, labelled by
+        # the app's name, and (by the table's CHECK) can never hold ``approve``.
+        kind="agent",
+        label=label,
         token_hash=token_hash,
         token_prefix=prefix,
         scope=scope,
@@ -255,6 +268,7 @@ def _exchange_authorization_code(body: dict, request: Request, db: Session) -> J
         db,
         user_id=row.user_id,
         name=f"{client_name or 'OAuth client'} (authorization code)",
+        label=app_label(client_name),
         scope=row.requested_scope,
         board_ids=row.requested_board_ids,
         client_id=client_id,
@@ -304,6 +318,7 @@ def _exchange_refresh_token(body: dict, db: Session) -> JSONResponse | dict:
         db,
         user_id=old_pat.user_id,
         name=old_pat.name,
+        label=old_pat.label or app_label(None),
         scope=old_pat.scope,
         board_ids=list(old_board_ids),
         client_id=client_id,
@@ -374,6 +389,10 @@ async def poll_device_token(request: Request, db: Session = Depends(get_db)):
         scope=row.requested_scope,
         kind="agent" if row.requested_label else "personal",
         label=row.requested_label,
+        # ADR 0027 decision 5: an agent token defaults to a 90-day lifetime.
+        expires_at=(
+            datetime.now(timezone.utc) + timedelta(days=90) if row.requested_label else None
+        ),
     )
     db.add(pat)
     db.flush()  # assign pat.id before the board-scope rows / device_authorization FK

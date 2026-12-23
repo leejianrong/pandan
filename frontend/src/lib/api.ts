@@ -800,7 +800,7 @@ export async function removeWorkspaceMember(workspaceId: number, memberId: numbe
 
 // A token is an observer (read: GET only) or operator (write: full access) —
 // M5 V18, KAN-251. Existing tokens default to write.
-export type TokenScope = "read" | "write";
+export type TokenScope = "read" | "write" | "write-no-delete";
 
 // ADR 0027: a person's own credential, or a labelled agent's. Both act as the owner.
 export type TokenKind = "personal" | "agent";
@@ -815,6 +815,10 @@ export interface Token {
   expires_at: string | null;
   kind: TokenKind;
   label: string | null;
+  // ADR 0027: columns this token may move or create cards into (null = any), and
+  // the ``approve`` scope (personal tokens only).
+  move_into: Column[] | null;
+  approve: boolean;
   // The connected app's registered name, for a token minted via the OAuth
   // authorization_code/refresh_token grants (ADR 0026, KAN-1736) — null for a
   // self-serve Tokens-UI/device-flow PAT.
@@ -832,6 +836,8 @@ export interface TokenCreate {
   expires_at?: string | null;
   kind?: TokenKind;
   label?: string;
+  move_into?: Column[];
+  approve?: boolean;
 }
 
 // The server's slug rule for an agent label (schemas.TOKEN_LABEL_PATTERN).

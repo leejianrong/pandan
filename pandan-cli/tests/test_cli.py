@@ -5703,3 +5703,19 @@ def test_comment_line_marks_an_agents_note_and_keeps_three_columns():
     agent = cli._comment_line({**base, "author_agent_label": "alex"}).split("\t")
     assert agent == ["3", "2026-12-23T00:00:00Z", "[agent:alex] done"]
     assert cli._comment_line(base).split("\t")[2] == "done"
+
+
+def test_auth_login_accepts_the_no_delete_preset(monkeypatch, capsys):
+    _no_sleep(monkeypatch)
+    _no_browser(monkeypatch)
+    fake = patch_client(
+        monkeypatch,
+        FakeClient(
+            results={
+                "create_device_code": _DEVICE_CODE_RESPONSE,
+                "poll_device_token": {"token": "pandan_pat_minted"},
+            }
+        ),
+    )
+    assert cli.run(["auth", "login", "--scope", "write-no-delete"]) == cli.EXIT_OK
+    assert fake.calls[0][1]["scope"] == "write-no-delete"

@@ -29,7 +29,13 @@ from sqlalchemy.orm import Session, aliased
 
 from ..activity import acting_token, record_activity
 from ..auth_models import User
-from ..authz import Access, authorize_board, get_principal, visible_board_ids
+from ..authz import (
+    Access,
+    authorize_board,
+    enforce_move_into,
+    get_principal,
+    visible_board_ids,
+)
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
 from ..card_query import sort_order_by
 from ..db import get_db
@@ -893,6 +899,7 @@ def _create_card_row(
     label_ids = _validate_labels(db, payload.label_ids, board_id)
     if board_seq is None:
         board_seq = allocate_card_seqs(db, board_id)[0]
+    enforce_move_into(principal, payload.column.value)
     card = Card(
         board_id=board_id,
         board_seq=board_seq,
@@ -1119,6 +1126,7 @@ def move_card(
 
     source_column = card.column
     target_column = payload.column.value
+    enforce_move_into(principal, target_column)
 
     # The target column's other cards **on the same board**, in order (the moved
     # card excluded). A move only reorders within a board (M3 V7).

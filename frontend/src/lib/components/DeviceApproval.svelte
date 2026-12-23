@@ -150,6 +150,11 @@
           <strong>{authorizeInfo?.client_name ?? "An application"}</strong> wants to connect
           to your Pandan account. Choose what it can access, then approve or deny.
         </p>
+        <p class="page-sub">
+          It will connect as an <strong>agent</strong> labelled
+          <strong>{authorizeInfo?.client_name ?? "this app"}</strong>: its activity is marked
+          as an agent’s, and it can never approve on your behalf.
+        </p>
       {/if}
     </div>
   </div>
@@ -200,6 +205,7 @@
         <span>Scope</span>
         <select aria-label="Scope" bind:value={scope}>
           <option value="write">Operator — read &amp; write</option>
+          <option value="write-no-delete">Operator, no delete</option>
           <option value="read">Observer — read-only</option>
         </select>
       </label>

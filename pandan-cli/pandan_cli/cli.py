@@ -4882,9 +4882,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_auth_login.add_argument(
         "--scope",
-        choices=("read", "write"),
+        choices=("read", "write", "write-no-delete"),
         default="write",
-        help="the PAT's capability (default: write)",
+        help=(
+            "the PAT's capability (default: write). write-no-delete can create, edit "
+            "and move but refuses every DELETE"
+        ),
     )
     p_auth_login.add_argument(
         "--board",

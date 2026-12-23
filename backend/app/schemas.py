@@ -978,6 +978,9 @@ class TokenScope(str, Enum):
 
     read = "read"
     write = "write"
+    # ADR 0027: ``write`` minus every HTTP DELETE (card trash/purge, comment, link,
+    # dependency, board and token removal). Can still create, edit and move.
+    write_no_delete = "write-no-delete"
 
 
 class TokenKind(str, Enum):
@@ -1002,6 +1005,10 @@ class TokenCreate(BaseModel):
     expires_at: datetime | None = None
     kind: TokenKind = TokenKind.personal
     label: TokenLabel | None = None
+    # ADR 0027: limit the columns this token may move or create cards into.
+    move_into: list[ColumnEnum] | None = None
+    # ADR 0027: the ``approve`` scope. Personal tokens only; never an agent's.
+    approve: bool = False
 
     @field_validator("name")
     @classmethod
@@ -1016,13 +1023,17 @@ class TokenCreate(BaseModel):
             raise ValueError("an agent token requires a label")
         if self.kind is TokenKind.personal and self.label is not None:
             raise ValueError("only an agent token takes a label")
+        if self.approve and self.kind is TokenKind.agent:
+            raise ValueError("approve can never be granted to an agent token")
+        if self.scope is TokenScope.read and (self.approve or self.move_into is not None):
+            raise ValueError("a read-only token cannot take approve or move_into")
         return self
 
 
 class TokenRead(BaseModel):
     """Token metadata — never includes the secret (only shown once, on create)."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     id: int
     name: str
@@ -1033,6 +1044,9 @@ class TokenRead(BaseModel):
     expires_at: datetime | None
     kind: TokenKind = TokenKind.personal
     label: str | None = None
+    move_into: list[str] | None = None
+    # The ``approve`` scope (ADR 0027), column ``can_approve``.
+    approve: bool = Field(default=False, validation_alias="can_approve")
     # The connected app's registered name, for a token minted via the OAuth
     # authorization_code/refresh_token grants (ADR 0026, KAN-1736); ``None`` for
     # a self-serve Tokens-UI/device-flow PAT (or a CIMD-issued one — see
