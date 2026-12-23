@@ -566,6 +566,28 @@ export interface NeedsYouItem {
   overdue: boolean;
 }
 
+// One row of the portfolio summary (PAN-258).
+export interface BoardSummary {
+  id: number;
+  name: string;
+  key: string;
+  lifecycle: BoardLifecycle;
+  workspace_id: number | null;
+  counts: Record<string, number>;
+  blocked: number;
+  needs_human: number;
+  overdue_decisions: number;
+  oldest_in_progress_seconds: number | null;
+  last_activity_at: string | null;
+  current_cycle: { id: number; name: string; starts_on: string | null; ends_on: string | null } | null;
+}
+
+export async function listBoardsSummary(): Promise<BoardSummary[]> {
+  const res = await fetch(`${API}/boards/summary`);
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
 export async function listNeedsYou(): Promise<NeedsYouItem[]> {
   const res = await fetch(`${API}/needs-you`);
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
