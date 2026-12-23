@@ -3440,3 +3440,35 @@ button.primary:disabled {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* Cross-board "needs you" list (PAN-259). */
+.needs-you-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.needs-you-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.9rem;
+}
+.needs-you-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+.needs-you-board,
+.needs-you-age {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.needs-you-overdue {
+  color: var(--danger, #b3261e);
+  font-size: 0.8em;
+  font-weight: 600;
+}

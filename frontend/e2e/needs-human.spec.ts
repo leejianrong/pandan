@@ -6,6 +6,7 @@ import {
   column,
   createCard,
   docsImagePath,
+  openAccountMenuView,
   openFreshBoard,
   uniqueTitle,
 } from "./helpers";
@@ -109,4 +110,26 @@ test("a decision can be answered from the card modal", async ({ page }) => {
   await panel.getByRole("button", { name: "us", exact: true }).click();
   await expect(panel).toHaveCount(0);
   await expect(page.getByLabel("Decision outcome")).toContainText("Decided us");
+});
+
+// PAN-259: the cross-board "Needs you" list shows what is waiting, and answering a
+// decision from it removes the row.
+test("the Needs you list shows a flagged decision and answering clears it", async ({ page }) => {
+  const boardName = await openFreshBoard(page);
+  const title = uniqueTitle("needs-you");
+  await createCard(page, "Todo", title);
+  const boards = await (await page.request.get("/api/v1/boards")).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+  const list = await (await page.request.get(`/api/v1/cards?board_id=${board.id}`)).json();
+  const card = (list.cards ?? list).find((c: { title: string }) => c.title === title);
+  await page.request.post(`/api/v1/cards/${card.id}/needs-human`, {
+    data: { decision: { question: "Ship it?", options: ["yes", "no"], recommendation: "yes" } },
+  });
+
+  await openAccountMenuView(page, "Needs you");
+  const row = page.locator(".needs-you-row", { hasText: title });
+  await expect(row).toContainText(boardName);
+  await expect(row).toContainText("Ship it?");
+  await row.getByRole("button", { name: "no", exact: true }).click();
+  await expect(row).toHaveCount(0);
 });

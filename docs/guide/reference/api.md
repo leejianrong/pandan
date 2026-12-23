@@ -67,6 +67,7 @@ Lists are scoped to what you can reach, so `GET /api/v1/boards` returns your boa
 
 | Method | Path | Notes |
 | --- | --- | --- |
+| `GET` | `/api/v1/needs-you` | Every card flagged for a human on any board you can read, with its note or [decision](../cli/writing.md#ask-a-question-with-choices), its board and how long it has waited, most urgent first (a pending decision's deadline, then card priority, then age). Answer through `POST /cards/{id}/resolve`; an answered card drops off. Honours a token's board allow-list. |
 | `GET` | `/api/v1/me` | Returns `{id, email}`. The one `/api/v1` route with no board, so it answers `200` or `401` and never `403`. |
 
 `/api/v1/me` exists because the framework's own user endpoint sits on the cookie path and will not accept

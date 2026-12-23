@@ -280,6 +280,25 @@ class ResolveRequest(BaseModel):
     note: Annotated[str | None, Field(max_length=MAX_TEXT_LEN)] = None
 
 
+class NeedsYouItem(BaseModel):
+    """One row of the cross-board "needs you" list (PAN-259): a card waiting on a
+    person, with its ask, its board and how long it has waited."""
+
+    card_id: int
+    ticket_number: str
+    ref: str | None = None
+    title: str
+    board_id: int
+    board_name: str
+    priority: str
+    attention_note: str | None = None
+    decision: DecisionRead | None = None
+    flagged_at: datetime
+    age_seconds: int
+    # True when a pending decision's deadline has passed.
+    overdue: bool = False
+
+
 class NeedsHumanRequest(BaseModel):
     """Flag a card as needing a human (M5 V13, KAN-246): ``POST
     /cards/{id}/needs-human`` with an optional ``attention_note`` describing the
