@@ -914,21 +914,31 @@ class PandanClient:
     # --- needs-human handoff (M5 V13 API / KAN-246 adapter) -----------------
 
     def flag_needs_human(
-        self, card_id: int, *, attention_note: str | None = None
+        self,
+        card_id: int,
+        *,
+        attention_note: str | None = None,
+        decision: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Flag card ``card_id`` as needing a human, with an optional
         ``attention_note`` describing the ask. Returns the updated card
         (``needs_human=true``). Records an ``attention`` activity event."""
-        payload = _clean({"attention_note": attention_note})
+        payload = _clean({"attention_note": attention_note, "decision": decision})
         return self._request(
             "POST", f"/cards/{card_id}/needs-human", json=payload
         ).json()
 
-    def resolve_card(self, card_id: int) -> dict[str, Any]:
+    def resolve_card(
+        self, card_id: int, *, answer: str | None = None, note: str | None = None
+    ) -> dict[str, Any]:
         """Clear the needs-human flag on card ``card_id`` (``needs_human=false``,
         note cleared). Returns the updated card. Records a ``resolved`` activity
-        event. The resolution channel for the agent is the card's comments."""
-        return self._request("POST", f"/cards/{card_id}/resolve").json()
+        event. The resolution channel for the agent is the card's comments.
+
+        A card carrying a pending decision (PAN-270) is answered instead: pass
+        ``answer`` (one of its options) and optionally ``note`` (posted as a comment)."""
+        body = _clean({"answer": answer, "note": note})
+        return self._request("POST", f"/cards/{card_id}/resolve", json=body or None).json()
 
     # --- fleet reporting / metrics (M5 V17 API / KAN-250 adapter) -----------
 

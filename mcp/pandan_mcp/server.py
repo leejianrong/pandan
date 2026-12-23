@@ -851,7 +851,11 @@ def next_ready(
 
 
 @mcp.tool()
-def needs_human(card_id: int, attention_note: str | None = None) -> dict[str, Any]:
+def needs_human(
+    card_id: int,
+    attention_note: str | None = None,
+    decision: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Flag story ``card_id`` as needing a human — use this when you hit something
     only a person can settle (a decision, missing access, a stuck PR). Pass an
     optional ``attention_note`` describing the ask. Returns the updated card
@@ -859,18 +863,30 @@ def needs_human(card_id: int, attention_note: str | None = None) -> dict[str, An
     is findable via ``list_cards(needs_human=true)``. A human clears it with
     ``resolve`` and typically replies via a comment — poll the card's flag +
     comments to see the resolution. Authorized via the card's own board.
+
+    For a question with choices, pass ``decision`` ``{question, options (2-6),
+    recommendation (one of options), deadline (ISO-8601), consequence}`` instead of a
+    free-text note; the human answers by picking an option, and only a person can.
     """
-    return _client_instance().flag_needs_human(card_id, attention_note=attention_note)
+    return _client_instance().flag_needs_human(
+        card_id, attention_note=attention_note, decision=decision
+    )
 
 
 @mcp.tool()
-def resolve(card_id: int) -> dict[str, Any]:
+def resolve(
+    card_id: int, answer: str | None = None, note: str | None = None
+) -> dict[str, Any]:
     """Clear the needs-human flag on story ``card_id`` (``needs_human=false``, the
     attention note is cleared). The human-facing counterpart to ``needs_human``;
     typically you also add a comment explaining the resolution. Returns the updated
     card. Authorized via the card's own board — no ``board_id`` needed.
+
+    A card with a pending ``decision`` is answered by passing ``answer`` (one of its
+    options); ``note`` is posted as a comment. An agent token is refused: a person
+    answers.
     """
-    return _client_instance().resolve_card(card_id)
+    return _client_instance().resolve_card(card_id, answer=answer, note=note)
 
 
 # --- fleet reporting / metrics (M5 V17 API / KAN-250 tools) ----------------

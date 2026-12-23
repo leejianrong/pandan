@@ -112,6 +112,28 @@ and is highlighted in the web UI. `resolve` clears the flag once a human has dea
 This is the honest exit for an agent that has hit a judgement call. It is better than guessing, and
 better than silently stopping.
 
+### Ask a question with choices
+
+A free-text note makes the person read context before answering. When the question has choices, make
+it a decision:
+
+```bash
+pandan needs-human ENG-9 --question "Break the flag contract?" \
+  --option keep --option break --recommend keep \
+  --deadline 2026-12-31T00:00:00Z --consequence "the release waits on this"
+pandan resolve ENG-9 --answer keep --note "Keep it; revisit in Q2"
+```
+
+Two to six options, and the recommendation must be one of them. The card then shows the question,
+the options with the recommended one marked, the deadline and what waiting costs; `pandan get` prints
+the same, and the card modal has one button per option. Answering clears the flag, stores the answer,
+who gave it and when on the card, and posts `--note` as a comment. A card with a pending decision
+refuses a bare `resolve`.
+
+Only a person answers. An **agent token** can raise the question but gets a `403` with code
+`answer_requires_human` if it tries to answer, so an agent cannot clear its own question. The MCP
+`needs_human` tool takes the same object as `decision`, and `resolve` takes `answer` and `note`.
+
 ## Bulk writes
 
 ```bash

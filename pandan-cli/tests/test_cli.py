@@ -208,8 +208,8 @@ class FakeClient:
     def flag_needs_human(self, card_id, **kw):
         return self._call("flag_needs_human", card_id=card_id, **kw)
 
-    def resolve_card(self, card_id):
-        return self._call("resolve_card", card_id=card_id)
+    def resolve_card(self, card_id, **kw):
+        return self._call("resolve_card", card_id=card_id, **kw)
 
     def board_metrics(self, board_id, **kw):
         return self._call("board_metrics", board_id=board_id, **kw)
@@ -1198,14 +1198,19 @@ def test_needs_human_with_note(monkeypatch, env):
     fake = patch_client(monkeypatch, FakeClient())
     assert cli.run(["needs-human", "1", "--note", "decide the region"]) == 0
     assert fake.calls == [
-        ("flag_needs_human", {"card_id": 1, "attention_note": "decide the region"})
+        (
+            "flag_needs_human",
+            {"card_id": 1, "attention_note": "decide the region", "decision": None},
+        )
     ]
 
 
 def test_needs_human_without_note(monkeypatch, env):
     fake = patch_client(monkeypatch, FakeClient())
     assert cli.run(["needs-human", "2"]) == 0
-    assert fake.calls == [("flag_needs_human", {"card_id": 2, "attention_note": None})]
+    assert fake.calls == [
+        ("flag_needs_human", {"card_id": 2, "attention_note": None, "decision": None})
+    ]
 
 
 METRICS = {
@@ -1455,7 +1460,7 @@ def test_me_needs_a_token_at_all(monkeypatch, capsys):
 def test_resolve(monkeypatch, env):
     fake = patch_client(monkeypatch, FakeClient())
     assert cli.run(["resolve", "7"]) == 0
-    assert fake.calls == [("resolve_card", {"card_id": 7})]
+    assert fake.calls == [("resolve_card", {"card_id": 7, "answer": None, "note": None})]
 
 
 def test_get_passes_card_id(monkeypatch, env):
@@ -5719,3 +5724,58 @@ def test_auth_login_accepts_the_no_delete_preset(monkeypatch, capsys):
     )
     assert cli.run(["auth", "login", "--scope", "write-no-delete"]) == cli.EXIT_OK
     assert fake.calls[0][1]["scope"] == "write-no-delete"
+
+
+# --- structured decisions (PAN-270) -------------------------------------------
+
+
+def test_needs_human_with_a_decision_sends_it(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result={"id": 7, "needs_human": True}))
+    argv = [
+        "needs-human", "7", "--question", "Which?", "--option", "a", "--option", "b",
+        "--recommend", "a", "--deadline", "2030-01-01T00:00:00Z", "--consequence", "blocked",
+    ]
+    assert cli.run(argv) == 0
+    assert fake.calls == [
+        (
+            "flag_needs_human",
+            {
+                "card_id": 7,
+                "attention_note": None,
+                "decision": {
+                    "question": "Which?",
+                    "options": ["a", "b"],
+                    "recommendation": "a",
+                    "deadline": "2030-01-01T00:00:00Z",
+                    "consequence": "blocked",
+                },
+            },
+        )
+    ]
+
+
+def test_needs_human_decision_needs_a_question_and_two_options(monkeypatch, env, capsys):
+    patch_client(monkeypatch, FakeClient(result={}))
+    assert cli.run(["needs-human", "7", "--question", "Which?", "--option", "a"]) == cli.EXIT_USAGE
+    assert read_error(capsys).code == "usage"
+    assert cli.run(["needs-human", "7", "--recommend", "a"]) == cli.EXIT_USAGE
+
+
+def test_resolve_passes_the_answer_and_note(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result={"id": 7}))
+    assert cli.run(["resolve", "7", "--answer", "b", "--note", "SSO"]) == 0
+    assert fake.calls == [("resolve_card", {"card_id": 7, "answer": "b", "note": "SSO"})]
+
+
+def test_card_block_shows_a_pending_decision():
+    card = {
+        "id": 7, "ticket_number": "KAN-7", "title": "t", "column": "todo",
+        "decision": {
+            "status": "pending", "question": "Which?", "options": ["a", "b"],
+            "recommendation": "a", "consequence": "blocked",
+        },
+    }
+    out = cli._card_block(card)
+    assert "decision (pending): Which?" in out
+    assert "options:\ta | b" in out
+    assert "recommended:\ta" in out and "if it waits:\tblocked" in out

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Ban, Link as LinkIcon, Plus, Trash2, X } from "lucide-svelte";
+  import { Ban, Hand, Link as LinkIcon, Plus, Trash2, X } from "lucide-svelte";
   import AgentChip from "./AgentChip.svelte";
   import {
     addComment,
@@ -25,6 +25,7 @@
     removeBlocker,
     removeCard,
     removeCardLink,
+    resolveHandoff,
   } from "../board.svelte";
   import { session } from "../session.svelte";
   import { displayRef } from "../tickets";
@@ -32,6 +33,18 @@
   import DOMPurify from "dompurify";
   import Modal from "./Modal.svelte";
   import { Select } from "./ui";
+
+  // --- Needs-human handoff / decision (PAN-270) -----------------------------
+  let handoffBusy = $state(false);
+  async function answerHandoff(answer?: string) {
+    if (handoffBusy || !card) return;
+    handoffBusy = true;
+    try {
+      await resolveHandoff(card.id, answer ? { answer } : {});
+    } finally {
+      handoffBusy = false;
+    }
+  }
 
   // --- Markdown description (render sanitized; edit raw) -------------------
   // We {@html} user-authored text, so sanitizing is MANDATORY (XSS). marked
@@ -424,6 +437,44 @@
               bind:value={title}
               bind:this={titleInput}
             />
+            {#if card.needs_human}
+              <section class="handoff" aria-label="Needs a human">
+                <strong><Hand size={14} aria-hidden="true" /> Needs a human</strong>
+                {#if card.decision && card.decision.status === "pending"}
+                  <p class="handoff-q">{card.decision.question}</p>
+                  {#if card.decision.consequence}
+                    <p class="handoff-meta">If it waits: {card.decision.consequence}</p>
+                  {/if}
+                  {#if card.decision.deadline}
+                    <p class="handoff-meta">
+                      Decide by {formatWhen(card.decision.deadline)}
+                    </p>
+                  {/if}
+                  <div class="handoff-options" role="group" aria-label="Answer">
+                    {#each card.decision.options as opt (opt)}
+                      <button
+                        type="button"
+                        class:primary={opt === card.decision.recommendation}
+                        disabled={handoffBusy}
+                        onclick={() => answerHandoff(opt)}
+                      >
+                        {opt}{opt === card.decision.recommendation ? " (recommended)" : ""}
+                      </button>
+                    {/each}
+                  </div>
+                {:else}
+                  {#if card.attention_note}<p class="handoff-q">{card.attention_note}</p>{/if}
+                  <button type="button" disabled={handoffBusy} onclick={() => answerHandoff()}>
+                    Mark resolved
+                  </button>
+                {/if}
+              </section>
+            {:else if card.decision && card.decision.status === "answered"}
+              <p class="handoff-meta" aria-label="Decision outcome">
+                Decided <strong>{card.decision.answer}</strong> — {card.decision.question}
+                {#if card.decision.answered_by}({card.decision.answered_by}){/if}
+              </p>
+            {/if}
             <div class="desc-head">
               <span class="field-label">Description</span>
               <div class="desc-toggle" role="group" aria-label="Description mode">

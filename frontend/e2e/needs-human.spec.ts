@@ -4,6 +4,7 @@ import {
   cardInColumn,
   cleanupE2eBoards,
   column,
+  createCard,
   docsImagePath,
   openFreshBoard,
   uniqueTitle,
@@ -72,4 +73,40 @@ test("a card flagged needs-human renders the needs-human badge", async ({ page }
   await page.reload();
   await expect(column(page, "Todo")).toBeVisible();
   await expect(cardInColumn(page, "Todo", title).locator(".needs-human-badge")).toHaveCount(0);
+});
+
+// PAN-270: a structured decision shows its options and recommended default, and
+// answering it through the UI clears the flag and records the outcome.
+test("a decision can be answered from the card modal", async ({ page }) => {
+  const boardName = await openFreshBoard(page);
+  const title = uniqueTitle("decision");
+  await createCard(page, "Todo", title);
+
+  const boards = await (await page.request.get("/api/v1/boards")).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+  const cards = await (await page.request.get(`/api/v1/cards?board_id=${board.id}`)).json();
+  const card = cards.cards?.find((c: { title: string }) => c.title === title) ??
+    cards.find((c: { title: string }) => c.title === title);
+  const flagged = await page.request.post(`/api/v1/cards/${card.id}/needs-human`, {
+    data: {
+      decision: {
+        question: "Which region?",
+        options: ["eu", "us"],
+        recommendation: "eu",
+        consequence: "deploy is blocked",
+      },
+    },
+  });
+  expect(flagged.ok()).toBeTruthy();
+
+  await page.reload();
+  await page.getByRole("button", { name: new RegExp(`^Open .*${title}`) }).click();
+  const panel = page.getByRole("region", { name: "Needs a human" });
+  await expect(panel).toContainText("Which region?");
+  await expect(panel).toContainText("If it waits: deploy is blocked");
+  await expect(panel.getByRole("button", { name: "eu (recommended)" })).toBeVisible();
+
+  await panel.getByRole("button", { name: "us", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByLabel("Decision outcome")).toContainText("Decided us");
 });
