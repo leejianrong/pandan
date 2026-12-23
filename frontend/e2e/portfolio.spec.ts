@@ -57,3 +57,42 @@ test("lowering the WIP limit flags a busy project with its reason", async ({ pag
   await page.getByLabel("WIP limit").blur();
   await expect(row.locator('[data-signal="over_wip"]')).toContainText("2 in progress (limit 1)");
 });
+
+// PAN-263: usable on a phone — Needs-you first, no sideways scroll, touch-sized buttons.
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("needs-you leads, nothing overflows, answer buttons are touch-sized", async ({ page }) => {
+    await openFreshBoard(page);
+    const busy = await makeBoard(page, uniqueTitle("a-rather-long-project-name-for-a-small-screen"));
+    const card = await (
+      await page.request.post("/api/v1/cards", { data: { title: "ask", board_id: busy } })
+    ).json();
+    await page.request.post(`/api/v1/cards/${card.id}/needs-human`, {
+      data: {
+        decision: {
+          question: "Should we ship the thing that has a deliberately long question text?",
+          options: ["ship it now", "wait for the next release"],
+        },
+      },
+    });
+
+    await openAccountMenuView(page, "Portfolio");
+    const needs = page.locator(".needs-you-row").first();
+    await expect(needs).toBeVisible();
+    // Needs-you sits above the project list.
+    const needsY = (await needs.boundingBox())!.y;
+    const listY = (await page.locator(".portfolio-row").first().boundingBox())!.y;
+    expect(needsY).toBeLessThan(listY);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    for (const name of ["ship it now", "wait for the next release"]) {
+      const box = (await needs.getByRole("button", { name }).boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

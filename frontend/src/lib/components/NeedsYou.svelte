@@ -7,6 +7,10 @@
   import { Hand } from "lucide-svelte";
   import { listNeedsYou, resolveCard, type NeedsYouItem } from "../api";
 
+  // `embedded` is the portfolio's own first section (PAN-263): same list, no page
+  // chrome, and nothing at all when empty so a phone's first screen is the projects.
+  let { embedded = false }: { embedded?: boolean } = $props();
+
   let items = $state<NeedsYouItem[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
@@ -44,20 +48,24 @@
   }
 </script>
 
-<div class="page">
-  <div class="page-head">
-    <div>
-      <h2>Needs you</h2>
-      <p class="page-sub">Everything waiting on you, across every board, most urgent first.</p>
+<div class={embedded ? "needs-you-embedded" : "page"}>
+  {#if embedded}
+    {#if items.length > 0}<h3>Needs you</h3>{/if}
+  {:else}
+    <div class="page-head">
+      <div>
+        <h2>Needs you</h2>
+        <p class="page-sub">Everything waiting on you, across every board, most urgent first.</p>
+      </div>
     </div>
-  </div>
+  {/if}
 
   {#if loading}
-    <p class="hint">Loading…</p>
+    {#if !embedded}<p class="hint">Loading…</p>{/if}
   {:else if error}
     <p class="error" role="alert">{error}</p>
   {:else if items.length === 0}
-    <p class="hint">Nothing is waiting on you.</p>
+    {#if !embedded}<p class="hint">Nothing is waiting on you.</p>{/if}
   {:else}
     <ul class="needs-you-list">
       {#each items as item (item.card_id)}
