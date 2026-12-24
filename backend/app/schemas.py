@@ -679,6 +679,8 @@ class CommentRead(BaseModel):
     # ADR 0027: the agent token's label when an agent wrote it, else null (a human).
     author_agent_label: str | None = None
     created_at: datetime
+    # When the body was last edited (PAN-228); null if never.
+    edited_at: datetime | None = None
 
 
 class CardRead(BaseModel):

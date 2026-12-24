@@ -1439,7 +1439,8 @@ def _comment_line(comment: dict[str, Any], *, limit: int = DEFAULT_MAX_TEXT_CHAR
         (
             str(comment.get("id", "?")),
             str(comment.get("created_at", "")),
-            body,
+            # PAN-228: an edited note says so in the text cell, so `cut -f3` stays the body.
+            ("(edited) " if comment.get("edited_at") else "") + body,
         )
     )
 

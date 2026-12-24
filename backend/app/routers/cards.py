@@ -1998,6 +1998,7 @@ def edit_comment(
     authorize_board(db, principal, card.board_id, Access.WRITE)
     comment = _get_own_comment(db, card, comment_id, principal, "edit")
     comment.body = payload.body
+    comment.edited_at = func.now()
     db.commit()
     db.refresh(comment)
     return comment

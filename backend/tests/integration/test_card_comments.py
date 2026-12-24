@@ -114,8 +114,12 @@ def test_edit_own_comment(client):
     assert body["id"] == created["id"]
     assert body["author_id"] == created["author_id"]
     assert body["created_at"] == created["created_at"]
+    # PAN-228: the edit is marked, a never-edited comment is not.
+    assert created["edited_at"] is None
+    assert body["edited_at"] is not None
     listed = client.get(f"{CARDS}/{card['id']}/comments").json()
     assert [c["body"] for c in listed] == ["revised"]
+    assert listed[0]["edited_at"] == body["edited_at"]
 
 
 def test_edit_comment_empty_body_422(client):

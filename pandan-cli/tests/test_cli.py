@@ -5993,3 +5993,10 @@ def test_the_card_block_lists_the_definition_of_done(monkeypatch, env, capsys):
     out = capsys.readouterr().out
     assert "definition of done (1/2):" in out
     assert "1\t[x]\ttests" in out and "2\t[ ]\tdocs" in out
+
+
+def test_comment_line_marks_an_edited_note_inside_the_text_cell():
+    base = {"id": 3, "created_at": "2026-12-24T00:00:00Z", "body": "hello"}
+    assert cli._comment_line(base).split("\t")[2] == "hello"
+    edited = cli._comment_line({**base, "edited_at": "2026-12-24T01:00:00Z"})
+    assert edited.split("\t")[2] == "(edited) hello"
