@@ -372,7 +372,7 @@ def test_add_link_posts_label_and_url(monkeypatch):
         monkeypatch,
         httpx.Response(201, json={"id": 5, "links": [{"id": 1, "label": "PR", "url": "u"}]}),
     )
-    out = server.add_link(5, "PR", "https://example/pr/1")
+    out = server.add_link(5, url="https://example/pr/1", label="PR")
     assert seen["method"] == "POST"
     assert seen["path"] == "/api/v1/cards/5/links"
     assert json.loads(seen["content"]) == {"label": "PR", "url": "https://example/pr/1"}
@@ -905,3 +905,15 @@ def test_card_tools_carry_risk_and_acceptance_as_arguments_not_new_tools():
             ["title"] if name == "create_card" else ["card_id"]
         )
     assert "risk" in tools["list_cards"].input_schema["properties"]
+
+
+def test_add_link_kind_files_evidence_and_add_verdict_posts_to_the_card(monkeypatch):
+    seen = _capture_client(monkeypatch, httpx.Response(201, json={"id": 5, "links": []}))
+    server.add_link(5, url="https://ci/1", kind="ci_run")
+    assert json.loads(seen["content"]) == {"url": "https://ci/1", "kind": "ci_run"}
+    seen = _capture_client(monkeypatch, httpx.Response(201, json={"id": 1}))
+    server.add_verdict(5, "needs_po", summary="scope call", evidence_ids=[2])
+    assert seen["path"] == "/api/v1/cards/5/verdicts"
+    assert json.loads(seen["content"]) == {
+        "verdict": "needs_po", "summary": "scope call", "evidence_ids": [2],
+    }

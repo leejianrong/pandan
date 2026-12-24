@@ -12,6 +12,7 @@
     type Priority,
     type Risk,
     type CriterionStatus,
+    type VerdictValue,
     RISKS,
   } from "../api";
   import {
@@ -31,6 +32,7 @@
     resolveHandoff,
     markAcceptance,
     addAcceptance,
+    recordVerdict,
   } from "../board.svelte";
   import { session } from "../session.svelte";
   import { displayRef } from "../tickets";
@@ -72,6 +74,20 @@
       newCriterion = "";
     } finally {
       criteriaBusy = false;
+    }
+  }
+
+  // --- Reviewer verdict (PAN-268): recorded immediately, append-only ----------
+  let verdictBusy = $state(false);
+  let verdictSummary = $state("");
+  async function giveVerdict(v: VerdictValue) {
+    if (verdictBusy || !card) return;
+    verdictBusy = true;
+    try {
+      await recordVerdict(card.id, v, verdictSummary.trim());
+      verdictSummary = "";
+    } finally {
+      verdictBusy = false;
     }
   }
 
@@ -556,6 +572,33 @@
                 >
               </div>
             </section>
+            <section class="verdict" aria-label="Review verdict">
+              <span class="field-label">
+                Review verdict
+                {#if card.verdict}
+                  — <strong data-verdict={card.verdict.verdict}>{card.verdict.verdict}</strong>
+                  by {card.verdict.actor_agent_label
+                    ? `agent:${card.verdict.actor_agent_label}`
+                    : (card.verdict.actor_label ?? "unknown")}
+                {:else}
+                  — none yet
+                {/if}
+              </span>
+              {#if card.verdict?.summary}<p class="handoff-meta">{card.verdict.summary}</p>{/if}
+              <div class="criterion-add">
+                <input
+                  type="text"
+                  bind:value={verdictSummary}
+                  placeholder="Summary (optional)"
+                  aria-label="Verdict summary"
+                />
+                {#each [["pass", "Pass"], ["fail", "Fail"], ["needs_po", "Needs PO"]] as const as [v, label] (v)}
+                  <button type="button" disabled={verdictBusy} onclick={() => giveVerdict(v)}
+                    >{label}</button
+                  >
+                {/each}
+              </div>
+            </section>
             <div class="desc-head">
               <span class="field-label">Description</span>
               <div class="desc-toggle" role="group" aria-label="Description mode">
@@ -783,6 +826,7 @@
                       >
                         {l.label}
                       </a>
+                      {#if l.kind && l.kind !== "link"}<span class="evidence-kind">{l.kind}</span>{/if}
                       <button
                         type="button"
                         class="icon-btn danger"

@@ -300,6 +300,7 @@ def _print_error(err: CliError, *, fmt: str | None = None) -> int:
 COLUMNS = ("todo", "in_progress", "done")
 PRIORITIES = ("none", "low", "medium", "high", "urgent")
 RISKS = ("low", "normal", "high")
+LINK_KINDS = ("pr", "ci_run", "screenshot", "recording", "note", "artifact")
 CRITERION_STATUSES = ("untested", "pass", "fail")
 
 # Fallback color for `label create` when neither the positional nor --color is
@@ -917,7 +918,33 @@ def _card_block(card: dict[str, Any], *, limit: int = DEFAULT_MAX_TEXT_CHARS) ->
         block = "\n".join((block, f"risk:\t{card['risk']}"))
     if card.get("acceptance"):
         block = "\n".join((block, _criteria_lines(card)))
+    evidence = [lk for lk in card.get("links") or [] if lk.get("kind", "link") != "link"]
+    if evidence:
+        rows = [
+            "\t".join(
+                (
+                    str(lk["id"]),
+                    lk["kind"],
+                    _flatten(str(lk["url"])),
+                    _who(lk.get("added_by_agent_label"), lk.get("added_by")),
+                )
+            )
+            for lk in evidence
+        ]
+        block = "\n".join((block, "evidence:", *rows))
+    verdict = card.get("verdict")
+    if isinstance(verdict, dict):
+        who = _who(verdict.get("actor_agent_label"), verdict.get("actor_label"))
+        line = f"verdict:\t{verdict['verdict']}\t({who})"
+        if verdict.get("summary"):
+            line += "\t" + _flatten(str(verdict["summary"]))
+        block = "\n".join((block, line))
     return block
+
+
+def _who(agent_label: str | None, name: str | None) -> str:
+    """``agent:<label>`` for a labelled agent token, else the person, else ``-``."""
+    return f"agent:{agent_label}" if agent_label else (name or "-")
 
 
 def _criteria_lines(card: dict[str, Any]) -> str:
@@ -1882,6 +1909,7 @@ _HINTS: dict[str, tuple[str, ...]] = {
     "needs-human": ("pandan resolve <id>",),
     "resolve": ("pandan move <id> done",),
     "criterion": ("pandan get <id>",),
+    "verdict": ("pandan get <id>",),
     "comment add": ("pandan comment list <id>",),
     "board create": (
         "pandan board use <id>",
@@ -3444,7 +3472,22 @@ def _cmd_dep_list(client: PandanClient, config: Config, args: argparse.Namespace
 
 def _cmd_link_add(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
     card_id = _resolve_card_id(client, args.card_id, _active_board(config, args))
-    return _link_facet(client.add_link(card_id, args.label, args.url), card_id)
+    extra = {"kind": args.kind} if args.kind else {}
+    return _link_facet(client.add_link(card_id, args.label, args.url, **extra), card_id)
+
+
+def _cmd_verdict(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    """``pandan verdict CARD pass|fail|needs_po`` — record a reviewer verdict (PAN-268)."""
+    card_id = _resolve_card_id(client, args.card_id, _active_board(config, args))
+    extra = {}
+    if args.summary:
+        extra["summary"] = args.summary
+    if args.evidence:
+        extra["evidence_ids"] = args.evidence
+    client.add_verdict(card_id, args.verdict, **extra)
+    # Show the card, whose block now carries the verdict — the verdict row on its own
+    # is not an entity the CLI renders anywhere else.
+    return client.get_card(card_id)
 
 
 def _cmd_link_rm(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
@@ -4240,6 +4283,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_resolve.add_argument("--note", help="a note, posted as a comment")
     p_resolve.set_defaults(func=_cmd_resolve, hints=_HINTS["resolve"])
+
+    p_verdict = sub.add_parser(
+        "verdict",
+        parents=[common],
+        help="record a reviewer verdict on a card (pass / fail / needs_po)",
+    )
+    p_verdict.add_argument(
+        "card_id", type=_id_or_ticket_arg, metavar="CARD", help="a card id or KAN-<n> ticket"
+    )
+    p_verdict.add_argument("verdict", choices=("pass", "fail", "needs_po"))
+    p_verdict.add_argument("--summary", help="why")
+    p_verdict.add_argument(
+        "--evidence", type=int, action="append", metavar="LINK_ID",
+        help="an evidence link id already on the card (repeatable; see `pandan get`)",
+    )
+    p_verdict.set_defaults(func=_cmd_verdict, hints=_HINTS["verdict"])
 
     p_criterion = sub.add_parser(
         "criterion",
@@ -5314,8 +5373,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--url", required=True, help="the link URL (e.g. a PR / branch / CI run)"
     )
     p_link_add.add_argument(
-        "--label", required=True,
-        help="a short label for the link (e.g. PR / branch / CI) — required by the API",
+        "--label",
+        help="a short label (e.g. PR / branch / CI); required unless --kind is given",
+    )
+    p_link_add.add_argument(
+        "--kind", choices=LINK_KINDS,
+        help="file it as evidence of done (a Kaya note or Cuttlefish run is `artifact`)",
     )
     p_link_add.set_defaults(func=_cmd_link_add)
 

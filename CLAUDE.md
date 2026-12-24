@@ -194,7 +194,7 @@ prose), `outputSchema` alone **977 → 994**. **The count moved a fifth time** (
 2026-10-12): **58 → 60 tools**, `edit_comment`/`delete_comment` (own-comments-only writes; the API's
 `PATCH` was added alongside the pre-existing `DELETE`), per
 [the amendment note](docs/adr/0019-mcp-surface-right-sizing.md#amendment-the-comment-editdelete-tools-2026-10-12).
-Measured: **10,613 → 10,823** compact (+210), `outputSchema` alone **994 → 1,028**. **The count moved a sixth time** (PAN-262, 2026-12-23): **60 → 62 tools**, the cross-project reads `portfolio`/`needs_you`, per [the amendment note](docs/adr/0019-mcp-surface-right-sizing.md#amendment-the-portfolio-and-needs_you-tools-2026-12-23-pan-262) (+510 compact on the script's own row). **Re-run the script rather than quoting this line** —
+Measured: **10,613 → 10,823** compact (+210), `outputSchema` alone **994 → 1,028**. **The count moved a seventh time** (PAN-268, 2026-12-24): **62 → 63**, `add_verdict` (+332 compact on the same row). **A sixth time** (PAN-262, 2026-12-23): **60 → 62 tools**, the cross-project reads `portfolio`/`needs_you`, per [the amendment note](docs/adr/0019-mcp-surface-right-sizing.md#amendment-the-portfolio-and-needs_you-tools-2026-12-23-pan-262) (+510 compact on the script's own row). **Re-run the script rather than quoting this line** —
 seven recorded drifts (three from arguments, four from an actual tool-count change) is enough to treat
 any number here as an order of
 magnitude and nothing finer. The other six
@@ -207,7 +207,7 @@ folded into the headline and deliberately **not** compacted, because unlike `inp
 `outputSchema` is the very object the SDK validates every tool result against.
 Both measurements are re-runnable —
 `mcp/scripts/measure_tool_schema_tokens.py` for the resident schema,
-`mcp/scripts/measure_read_payload_tokens.py` for per-read payloads. **The surface (62 tools as of the
+`mcp/scripts/measure_read_payload_tokens.py` for per-read payloads. **The surface (63 tools as of the
 portfolio/needs_you amendment, PAN-262) is pinned by `mcp/tests/test_schema.py` — adding a tool is an ADR amendment, not a fixture edit**
 (adding an *argument*, as KAN-501 and V67's `workspace_id` (originally `team_id`) did, is not). **Per-slice status goes stale here
 faster than anywhere else in this file; read [docs/milestone-8/SLICES.md](docs/milestone-8/SLICES.md)/

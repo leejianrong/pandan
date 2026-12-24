@@ -390,20 +390,43 @@ class NeedsHumanRequest(BaseModel):
         return v
 
 
-class LinkCreate(BaseModel):
-    """Attach a work-link to a card (KAN-32): ``POST /cards/{id}/links`` with a
-    ``label`` (e.g. "PR", "branch", "CI") and a ``url`` (the PR URL, branch, CI run,
-    …). Both are required and non-empty."""
+class LinkKind(str, Enum):
+    """What a link is evidence of (PAN-267). ``link`` is the plain work-link every
+    pre-existing row is. A Kaya note or a Cuttlefish run is an ``artifact``: any URL."""
 
-    label: Annotated[str, Field(min_length=1, max_length=MAX_LINK_LABEL_LEN)]
+    link = "link"
+    pr = "pr"
+    ci_run = "ci_run"
+    screenshot = "screenshot"
+    recording = "recording"
+    note = "note"
+    artifact = "artifact"
+
+
+class LinkCreate(BaseModel):
+    """Attach a work-link or piece of evidence to a card (KAN-32, PAN-267):
+    ``POST /cards/{id}/links`` with a ``url`` (the PR, CI run, screenshot, recording,
+    Kaya note or Cuttlefish artifact…) and a ``kind``. ``label`` is required for a plain
+    ``link`` and defaults to the kind's name for evidence."""
+
+    label: Annotated[str | None, Field(max_length=MAX_LINK_LABEL_LEN)] = None
     url: Annotated[str, Field(min_length=1, max_length=MAX_URL_LEN)]
+    kind: LinkKind = LinkKind.link
 
     @field_validator("label", "url")
     @classmethod
-    def non_empty(cls, v: str) -> str:
-        if not v.strip():
+    def non_empty(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
             raise ValueError("must not be empty")
         return v
+
+    @model_validator(mode="after")
+    def label_needed_for_plain_links(self) -> "LinkCreate":
+        if self.label is None:
+            if self.kind == LinkKind.link:
+                raise ValueError("label is required for a plain link")
+            self.label = self.kind.value
+        return self
 
 
 class LinkRead(BaseModel):
@@ -412,7 +435,44 @@ class LinkRead(BaseModel):
     id: int
     label: str
     url: str
+    kind: LinkKind = LinkKind.link
+    added_by: str | None = None
+    added_by_agent_label: str | None = None
     created_at: datetime
+
+
+class VerdictValue(str, Enum):
+    passed = "pass"
+    failed = "fail"
+    needs_po = "needs_po"
+
+
+class VerdictCreate(BaseModel):
+    """Record a reviewer verdict (PAN-268). ``evidence_ids`` are ids of links already on
+    the card (checked in the router, 422 otherwise)."""
+
+    verdict: VerdictValue
+    summary: Annotated[str | None, Field(max_length=MAX_TEXT_LEN)] = None
+    evidence_ids: Annotated[list[int] | None, Field(max_length=50)] = None
+
+
+class VerdictRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    card_id: int
+    verdict: VerdictValue
+    summary: str | None = None
+    evidence_ids: list[int] = []
+    actor_label: str | None = None
+    actor_kind: str = "human"
+    actor_agent_label: str | None = None
+    created_at: datetime
+
+    @field_validator("evidence_ids", mode="before")
+    @classmethod
+    def _none_is_empty(cls, v):
+        return [] if v is None else v
 
 
 class LabelCreate(BaseModel):
@@ -658,6 +718,9 @@ class CardRead(BaseModel):
     # state. Populated by the router from the card_link table (not ORM-mapped
     # columns). Empty when there are none.
     links: list[LinkRead] = []
+    # The latest reviewer verdict (PAN-268), or null; the full history is
+    # ``GET /cards/{id}/verdicts``.
+    verdict: VerdictRead | None = None
     created_at: datetime
     updated_at: datetime
     # When the card last entered ``done`` (PAN-237); null while it is not done.

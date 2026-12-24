@@ -5,7 +5,7 @@ description: All 60 Pandan MCP tools, grouped by what they touch, plus the field
 
 # MCP tool reference
 
-62 tools, one per API capability, identical whether you reach them through the [hosted server or
+63 tools, one per API capability, identical whether you reach them through the [hosted server or
 stdio](mcp-setup.md). Names below are unprefixed. Your client namespaces them by whatever name you gave
 the server: on Claude Code's stdio `.mcp.json` with the recommended `pandan` key, `list_cards` is
 `mcp__pandan__list_cards`.
@@ -81,7 +81,8 @@ Link a story to an epic with `epic_id` on `create_card` or `update_card`.
 | `add_dependency` | Record that this card is blocked by another. |
 | `remove_dependency` | Clear a blocker. |
 | `list_dependencies` | Both directions: `blocked_by` and `blocks`. |
-| `add_link` | Attach a labelled URL, for a PR, branch or CI run. |
+| `add_link` | Attach a URL. Give a `kind` (`pr`, `ci_run`, `screenshot`, `recording`, `note`, `artifact`) to file it as evidence of done; a Kaya note or Cuttlefish run is an `artifact`. |
+| `add_verdict` | Record a reviewer verdict: `pass`, `fail` or `needs_po`, with a summary and the evidence link ids it rests on. Append-only. |
 | `remove_link` | Detach one. |
 | `add_comment` | Add a note to a card. |
 | `edit_comment` | Replace the body of one of your own notes. |
@@ -193,7 +194,7 @@ reference does not cost you the other thirty-nine:
 Capped at 100 selectors, and not combinable with `limit`/`cursor` — a truncated page would report
 real cards as unresolved.
 
-## Why 62 tools
+## Why 63 tools
 
 The surface was measured against two alternatives, a consolidated verb set and a single tool that just
 executes the CLI, and kept as it is. The reasoning: resident schema turned out to be the small half of

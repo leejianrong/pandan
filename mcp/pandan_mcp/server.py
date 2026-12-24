@@ -77,6 +77,7 @@ from .shaping import shape
 Column = Literal["todo", "in_progress", "done"]
 Priority = Literal["none", "low", "medium", "high", "urgent"]
 Risk = Literal["low", "normal", "high"]
+LinkKind = Literal["link", "pr", "ci_run", "screenshot", "recording", "note", "artifact"]
 
 # The local name stays ``mcp`` on purpose: ``pandan-cli/tests/test_parity.py``
 # parses ``@mcp.tool(...)`` out of this file as TEXT (it must not import this
@@ -770,13 +771,34 @@ def list_dependencies(card_id: int) -> dict[str, Any]:
 
 
 @mcp.tool()
-def add_link(card_id: int, label: str, url: str) -> dict[str, Any]:
-    """Attach a work-link to story ``card_id`` — a ``label`` (e.g. "PR", "branch",
-    "CI") and a ``url`` (the PR URL, branch, CI run, …) — closing the board↔git gap.
-    Returns the card with its refreshed ``links`` array. Authorized via the card's
-    own board — no ``board_id`` needed. 404 if the card doesn't exist.
+def add_link(
+    card_id: int, url: str, label: str | None = None, kind: LinkKind | None = None
+) -> dict[str, Any]:
+    """Attach a work-link to story ``card_id`` — a ``url`` (the PR URL, branch, CI run, …)
+    and a ``label`` (e.g. "PR", "branch", "CI"; required unless ``kind`` is given) —
+    closing the board↔git gap. ``kind`` marks it as **evidence** of done: pr / ci_run /
+    screenshot / recording / note / artifact (a Kaya note or Cuttlefish run is an
+    ``artifact``); who added it is recorded. Returns the card with its refreshed
+    ``links`` array. Authorized via the card's own board — no ``board_id`` needed.
     """
-    return _client_instance().add_link(card_id, label, url)
+    return _client_instance().add_link(card_id, label, url, kind=kind)
+
+
+@mcp.tool()
+def add_verdict(
+    card_id: int,
+    verdict: Literal["pass", "fail", "needs_po"],
+    summary: str | None = None,
+    evidence_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """Record a reviewer verdict on story ``card_id``: ``pass``, ``fail`` or ``needs_po``
+    (a call only the product owner can make), with an optional ``summary`` and the ids of
+    evidence links already on the card (``get_card`` lists them). Append-only — history is
+    kept and the newest is the card's ``verdict``. Records who gave it, including your
+    agent label."""
+    return _client_instance().add_verdict(
+        card_id, verdict, summary=summary, evidence_ids=evidence_ids
+    )
 
 
 @mcp.tool()
