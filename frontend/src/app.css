@@ -3670,3 +3670,14 @@ button.primary:disabled {
 .verdict [data-verdict="fail"] {
   color: var(--danger, #b3261e);
 }
+
+/* PR state from auto-sync (PAN-242). */
+.pr-state {
+  font-size: 0.72em;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.pr-state[data-state="merged"] { color: var(--accent, #6f42c1); }
+.pr-state[data-state="closed"] { color: var(--danger, #b3261e); }
+.pr-state[data-state="open"] { color: var(--success, #1a7f37); }

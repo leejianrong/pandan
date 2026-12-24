@@ -231,6 +231,7 @@
           >
             <LinkIcon size={11} aria-hidden="true" />
             <span class="link-label">{link.label}</span>
+            {#if link.state}<span class="pr-state" data-state={link.state}>{link.state}</span>{/if}
           </a>
         {/each}
       </div>

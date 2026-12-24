@@ -155,6 +155,8 @@ export interface CardLink {
   kind?: "link" | "pr" | "ci_run" | "screenshot" | "recording" | "note" | "artifact";
   added_by?: string | null;
   added_by_agent_label?: string | null;
+  // A PR link's last known state from auto-sync (PAN-242).
+  state?: "open" | "merged" | "closed" | null;
   created_at: string;
 }
 

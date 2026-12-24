@@ -154,3 +154,10 @@ repository is public.
 4. Leave auto-advance off until you trust it.
 
 Reference the ticket in your branch name and the rest happens on its own.
+
+## PRs that don't name a card
+
+Auto-sync normally finds a card from the ref in the PR's branch or title. A PR that names none is
+still tracked if you attached it by hand — `pandan link add KAN-12 --kind pr --url <PR url>` — because
+the webhook falls back to matching the PR's URL against stored links (same per-board opt-in). The link
+also records the PR's last known state (`open`, `merged`, `closed`), shown as a badge on the card.

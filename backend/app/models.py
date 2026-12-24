@@ -564,6 +564,9 @@ class CardLink(Base):
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="link")
     added_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
     added_by_agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # For a ``pr`` link, the PR's last known state from auto-sync (PAN-242): open | merged |
+    # closed. NULL for everything else, and for a PR attached by hand until GitHub reports.
+    state: Mapped[str | None] = mapped_column(String(8), nullable=True)
     card_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("card.id", ondelete="CASCADE"), nullable=False, index=True
     )

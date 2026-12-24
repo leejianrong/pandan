@@ -173,6 +173,36 @@ def _attach_pr_link(db: Session, card: Card, url: str) -> None:
     logger.info("autosync attached PR link card=%s url=%s", card.id, url)
 
 
+def _resolve_by_link(db: Session, url: str | None) -> tuple[Card, Board] | None:
+    """The card a PR was attached to **by hand** (PAN-241): a PR that names no ref is found
+    by its URL among stored work-links. Same gate as the ref path — a live card on a board
+    with auto-sync on."""
+    if not url:
+        return None
+    row = db.execute(
+        select(Card, Board)
+        .join(CardLink, CardLink.card_id == Card.id)
+        .join(Board, Board.id == Card.board_id)
+        .where(
+            CardLink.url == url,
+            Card.deleted_at.is_(None),
+            Board.autosync_enabled.is_(True),
+        )
+        .order_by(CardLink.id)
+    ).first()
+    return (row[0], row[1]) if row else None
+
+
+def _set_pr_state(db: Session, card: Card, url: str | None, state: str) -> None:
+    """Record the PR's state on the card's link for ``url`` (PAN-242)."""
+    if not url:
+        return
+    for link in db.scalars(
+        select(CardLink).where(CardLink.card_id == card.id, CardLink.url == url)
+    ):
+        link.state = state
+
+
 def _post_comment(db: Session, card: Card, body: str) -> None:
     """Post a system comment on ``card``. ``author_id`` is left NULL — this is the
     system acting, not a user (``CardComment.author_id`` is nullable)."""
@@ -210,19 +240,30 @@ def on_pull_request(payload: dict) -> None:
     pr = payload.get("pull_request") or {}
     head_ref = (pr.get("head") or {}).get("ref")
     ticket = parse_ticket(head_ref, pr.get("title"))
-    if ticket is None:
+    url = pr.get("html_url") or pr.get("url")
+    if ticket is None and not url:
         return
     action = payload.get("action")
     with SessionLocal() as db:
-        resolved = _resolve_synced_board(db, ticket)
+        resolved = _resolve_synced_board(db, ticket) if ticket is not None else None
+        if resolved is None:
+            # No usable ref in the branch/title: fall back to a PR attached by hand.
+            resolved = _resolve_by_link(db, url)
         if resolved is None:
             return
         card, board = resolved
         if action in ("opened", "reopened"):
-            url = pr.get("html_url") or pr.get("url")
             if url:
                 _attach_pr_link(db, card, url)
+                db.flush()  # autoflush is off; the state update must see a new link
+                _set_pr_state(db, card, url, "open")
+        elif action == "closed" and not pr.get("merged"):
+            _set_pr_state(db, card, url, "closed")
         elif action == "closed" and pr.get("merged"):
+            if url:
+                _attach_pr_link(db, card, url)
+                db.flush()
+                _set_pr_state(db, card, url, "merged")
             if board.autosync_advance_to_done:
                 _advance_to_done(db, card)
             else:
