@@ -634,6 +634,12 @@ class CardRead(BaseModel):
     blocked_by: list[int] = []
     blocks: list[int] = []
 
+    @field_validator("acceptance", mode="before")
+    @classmethod
+    def _no_criteria_is_empty(cls, v):
+        # The column is NULL for a card that never had any; the API says [].
+        return [] if v is None else v
+
     @model_validator(mode="after")
     def _acceptance_progress(self) -> "CardRead":
         if self.acceptance and self.acceptance_progress is None:
@@ -829,6 +835,7 @@ class BoardCreate(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=MAX_NAME_LEN)]
     key: Annotated[str | None, Field(max_length=MAX_BOARD_KEY_LEN)] = None
     lifecycle: BoardLifecycle = BoardLifecycle.active
+    default_risk: RiskEnum = RiskEnum.normal
     workspace_id: int | None = None
 
     @field_validator("name")
