@@ -243,6 +243,25 @@ object's `title`, `description` (the template above), `story_points` and `epic_i
 back with `pandan get` before filing forty. It is not atomic: if one card is rejected, the earlier ones
 stay created, so re-run only the remainder.
 
+### Structured card fields (risk, criteria, evidence, verdict, Definition of Done)
+
+Beyond title/description a card carries fields a reviewer or a merge gate can read. All appear in
+`pandan get` and in `--json`.
+
+| Field | Write | Notes |
+|---|---|---|
+| `risk` (`low`/`normal`/`high`) | `create/update --risk`; board default `board update --default-risk` | filter `list --risk` |
+| `acceptance` criteria | `create --criterion TEXT` (repeat), `update --add-criterion`/`--clear-criteria`, `criterion CARD N pass\|fail\|untested` | `N` is the 1-based number `get` prints |
+| evidence | `link add CARD --kind pr\|ci_run\|screenshot\|recording\|note\|artifact --url URL` | label optional with `--kind`; a Kaya note or Cuttlefish run is `artifact`; who added it is recorded |
+| reviewer verdict | `verdict CARD pass\|fail\|needs_po [--summary T] [--evidence LINK_ID]` | append-only; the newest shows on the card, history is `GET /cards/{id}/verdicts` |
+| Definition of Done | board: `board update --dod TEXT` (repeat), `--clear-dod`, `--dod-strict`/`--no-dod-strict`; card: `update --check-dod N`/`--uncheck-dod N` | strict makes `move CARD done` fail `dod_unchecked` until every item is checked |
+
+Portfolio and attention: `pandan portfolio` (all boards, health signals, `--lifecycle`) and
+`pandan needs-you` (decisions waiting on you, deadline-first). `board create/update --lifecycle
+active|maintenance|incubating|paused|archived`. MCP twins: `add_link(kind=)`, `add_verdict`,
+`update_card(risk, acceptance, dod_checked)`, `update_board(default_risk, definition_of_done,
+dod_strict)`, `portfolio`, `needs_you`.
+
 ## Command surface
 
 Cards are the top-level verbs; `board`, `epic`, `label`, `view`, `template`, `dep`, `link`, and
