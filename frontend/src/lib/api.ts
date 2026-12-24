@@ -1473,6 +1473,22 @@ export async function generateCycles(
   return res.json();
 }
 
+// Explicitly close a cycle (M8 V59): cards not done move to `rolloverTo` (an open
+// cycle id) or to the backlog (null). Never automatic.
+export async function closeCycleApi(
+  boardId: number,
+  cycleId: number,
+  rolloverTo: number | null,
+): Promise<{ closed_at: string; rolled_over_count: number; rollover_to: number | null }> {
+  const res = await fetch(`${API}/boards/${boardId}/cycles/${cycleId}/close`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rollover_to: rolloverTo }),
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
 export async function listCycles(boardId: number): Promise<Cycle[]> {
   const res = await fetch(`${API}/boards/${boardId}/cycles`);
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
