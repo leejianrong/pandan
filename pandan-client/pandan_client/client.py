@@ -832,13 +832,33 @@ class PandanClient:
 
     # --- card work-links (KAN-32 API / KAN-34 adapter) ----------------------
 
-    def add_link(self, card_id: int, label: str, url: str) -> dict[str, Any]:
+    def add_link(
+        self, card_id: int, label: str | None, url: str, *, kind: str | None = None
+    ) -> dict[str, Any]:
         """Attach a work-link (``label`` + ``url`` — e.g. a PR URL, branch, or CI
         run) to card ``card_id``. Returns the card with its refreshed ``links``
-        array (the POST responds with the card body, not 204)."""
-        return self._request(
-            "POST", f"/cards/{card_id}/links", json={"label": label, "url": url}
-        ).json()
+        array (the POST responds with the card body, not 204).
+
+        ``kind`` (PAN-267) marks it as evidence — ``pr``, ``ci_run``, ``screenshot``,
+        ``recording``, ``note`` or ``artifact`` (a Kaya note, a Cuttlefish run); then
+        ``label`` may be ``None`` and defaults to the kind. Omitted → a plain ``link``."""
+        payload = _clean({"label": label, "url": url, "kind": kind})
+        return self._request("POST", f"/cards/{card_id}/links", json=payload).json()
+
+    def add_verdict(
+        self,
+        card_id: int,
+        verdict: str,
+        *,
+        summary: str | None = None,
+        evidence_ids: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """Record a reviewer verdict — ``pass``/``fail``/``needs_po`` — on a card
+        (PAN-268). Append-only; ``evidence_ids`` are link ids already on the card."""
+        payload = _clean(
+            {"verdict": verdict, "summary": summary, "evidence_ids": evidence_ids}
+        )
+        return self._request("POST", f"/cards/{card_id}/verdicts", json=payload).json()
 
     def remove_link(self, card_id: int, link_id: int) -> dict[str, Any]:
         """Detach work-link ``link_id`` from card ``card_id``. Returns the card with

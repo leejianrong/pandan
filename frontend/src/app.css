@@ -3653,3 +3653,20 @@ button.primary:disabled {
 .criterion-add input {
   flex: 1;
 }
+
+/* Evidence + verdict (PAN-267, PAN-268). */
+.evidence-kind {
+  font-size: 0.72em;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, currentColor);
+}
+.verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+.verdict [data-verdict="fail"] {
+  color: var(--danger, #b3261e);
+}

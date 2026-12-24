@@ -42,3 +42,30 @@ test("criteria can be added and marked, and the card face shows progress and ris
     "untested",
   ]);
 });
+
+// PAN-267 / PAN-268: evidence shows its kind, and a verdict is recorded from the modal.
+test("evidence shows its kind and a verdict can be recorded from the card modal", async ({
+  page,
+}) => {
+  const boardName = await openFreshBoard(page);
+  const title = uniqueTitle("verdict");
+  await createCard(page, "Todo", title);
+  const boards = await (await page.request.get("/api/v1/boards")).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+  const list = await (await page.request.get(`/api/v1/cards?board_id=${board.id}`)).json();
+  const card = (list.cards ?? list).find((c: { title: string }) => c.title === title);
+  await page.request.post(`/api/v1/cards/${card.id}/links`, {
+    data: { url: "https://ci.example/runs/1", kind: "ci_run" },
+  });
+
+  await page.reload();
+  await page.getByRole("button", { name: new RegExp(`^Open .*${title}`) }).click();
+  await expect(page.locator(".evidence-kind")).toHaveText("ci_run");
+
+  const panel = page.getByRole("region", { name: "Review verdict" });
+  await expect(panel).toContainText("none yet");
+  await panel.getByLabel("Verdict summary").fill("looks right");
+  await panel.getByRole("button", { name: "Pass", exact: true }).click();
+  await expect(panel).toContainText("pass");
+  await expect(panel).toContainText("looks right");
+});

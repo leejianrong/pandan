@@ -127,6 +127,9 @@ class FakeClient:
     def needs_you(self):
         return self._call("needs_you")
 
+    def add_verdict(self, card_id, verdict, **kw):
+        return self._call("add_verdict", card_id=card_id, verdict=verdict, **kw)
+
     def mark_criterion(self, card_id, item_id, status):
         return self._call("mark_criterion", card_id=card_id, item_id=item_id, status=status)
 
@@ -319,8 +322,8 @@ class FakeClient:
     def list_dependencies(self, card_id):
         return self._call("list_dependencies", card_id=card_id)
 
-    def add_link(self, card_id, label, url):
-        return self._call("add_link", card_id=card_id, label=label, url=url)
+    def add_link(self, card_id, label, url, **kw):
+        return self._call("add_link", card_id=card_id, label=label, url=url, **kw)
 
     def remove_link(self, card_id, link_id):
         return self._call("remove_link", card_id=card_id, link_id=link_id)
@@ -3136,10 +3139,11 @@ def test_link_add_maps_label_and_url(monkeypatch, env):
     ]
 
 
-def test_link_add_requires_label_and_url(env):
-    # Both --url and --label are required (the API's LinkCreate demands both).
+def test_link_add_requires_a_url(env):
+    # --url is always required; --label only for a plain link (the API enforces that,
+    # since `--kind` makes it optional).
     with pytest.raises(SystemExit) as exc:
-        cli.run(["link", "add", "7", "--url", "https://x"])
+        cli.run(["link", "add", "7", "--label", "PR"])
     assert exc.value.code == cli.EXIT_USAGE
 
 
@@ -5924,3 +5928,33 @@ def test_criterion_rejects_a_number_the_card_does_not_have(monkeypatch, env, cap
     patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
     assert cli.run(["criterion", "7", "5", "pass"]) == cli.EXIT_ERROR
     assert "no number 5" in capsys.readouterr().out
+
+
+def test_link_add_kind_makes_the_label_optional_and_is_sent(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result={"links": []}))
+    assert cli.run(["link", "add", "7", "--url", "https://ci/1", "--kind", "ci_run"]) == 0
+    assert fake.calls[0][1] == {
+        "card_id": 7, "label": None, "url": "https://ci/1", "kind": "ci_run",
+    }
+
+
+def test_verdict_records_then_shows_the_card_with_evidence_and_verdict(monkeypatch, env, capsys):
+    card = {
+        "id": 7, "ticket_number": "KAN-7", "title": "t", "column": "todo",
+        "links": [
+            {"id": 4, "kind": "screenshot", "url": "https://s/1.png",
+             "added_by_agent_label": "qa-bot"},
+            {"id": 5, "kind": "link", "url": "https://plain"},
+        ],
+        "verdict": {"verdict": "fail", "actor_agent_label": "qa-bot", "summary": "misaligned"},
+    }
+    fake = patch_client(monkeypatch, FakeClient(result=card))
+    assert cli.run(["verdict", "7", "fail", "--summary", "misaligned", "--evidence", "4"]) == 0
+    sent = next(kw for name, kw in fake.calls if name == "add_verdict")
+    assert sent == {
+        "card_id": 7, "verdict": "fail", "summary": "misaligned", "evidence_ids": [4],
+    }
+    out = capsys.readouterr().out
+    assert "4\tscreenshot\thttps://s/1.png\tagent:qa-bot" in out
+    assert "https://plain" not in out  # plain links are not evidence
+    assert "verdict:\tfail\t(agent:qa-bot)\tmisaligned" in out

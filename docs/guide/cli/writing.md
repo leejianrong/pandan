@@ -334,3 +334,22 @@ replaces, so a reviewer's marks survive.
 Through the API, `PATCH /cards/{id}` with `acceptance` **replaces** the whole list (echo an item's `id`
 to keep it), and `POST /cards/{id}/acceptance/{item_id}` marks one item without touching the rest. MCP
 agents use `update_card`'s `acceptance` argument the same way.
+
+
+## Evidence and reviewer verdicts
+
+"Done" should come with proof. File a link as **evidence** by giving it a kind — `pr`, `ci_run`,
+`screenshot`, `recording`, `note` or `artifact` (use `artifact` for a Kaya note or a Cuttlefish run). Who
+added it is recorded, including an agent token's label.
+
+```bash
+pandan link add KAN-12 --kind ci_run --url https://ci.example/runs/881
+pandan link add KAN-12 --kind artifact --url https://kaya.example/notes/42
+pandan verdict KAN-12 pass --summary "all criteria met" --evidence 4 --evidence 5
+pandan verdict KAN-12 needs_po --summary "scope call: ship without the export?"
+```
+
+A verdict is `pass`, `fail` or `needs_po` (a call only the product owner can make). Verdicts are
+**append-only**: a new one never edits an old one, the newest is the card's current verdict (shown by
+`pandan get`), and the history is `GET /api/v1/cards/{id}/verdicts`. `--evidence` takes link ids that are
+already on the card; anything else is a `422`.

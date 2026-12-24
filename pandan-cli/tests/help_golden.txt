@@ -17,6 +17,7 @@ positional arguments:
                   call
     needs-human   flag a card as needing a human
     resolve       clear a card's needs-human flag
+    verdict       record a reviewer verdict on a card (pass / fail / needs_po)
     criterion     mark one of a card's acceptance criteria pass / fail /
                   untested
     metrics       derived flow metrics for a board (throughput / cycle time /

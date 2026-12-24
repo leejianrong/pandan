@@ -48,6 +48,7 @@ from ..models import (
     CardDependency,
     CardLabel,
     CardLink,
+    CardVerdict,
     Cycle,
     Epic,
     Label,
@@ -75,6 +76,8 @@ from ..schemas import (
     PriorityEnum,
     ResolveRequest,
     RiskEnum,
+    VerdictCreate,
+    VerdictRead,
 )
 from .boards import resolve_board_id
 
@@ -369,9 +372,27 @@ def _attach_dependencies(db: Session, cards: Sequence[Card]) -> Sequence[Card]:
         card.blocks = sorted(blocks.get(card.id, []))
         card.blocked = active_blockers.get(card.id, 0) > 0
     _attach_links(db, cards)
+    _attach_verdicts(db, cards)
     _attach_labels(db, cards)
     _attach_refs(db, cards)
     return cards
+
+
+def _attach_verdicts(db: Session, cards: Sequence[Card]) -> None:
+    """Populate each card's ``verdict`` with its latest ``card_verdict`` row (PAN-268), in
+    one query over the page: the newest id per card."""
+    ids = [c.id for c in cards]
+    if not ids:
+        return
+    newest = (
+        select(func.max(CardVerdict.id)).where(CardVerdict.card_id.in_(ids)).group_by(
+            CardVerdict.card_id
+        )
+    )
+    rows = db.scalars(select(CardVerdict).where(CardVerdict.id.in_(newest)))
+    latest = {v.card_id: v for v in rows}
+    for card in cards:
+        card.verdict = latest.get(card.id)
 
 
 def _attach_links(db: Session, cards: Sequence[Card]) -> None:
@@ -1691,9 +1712,93 @@ def add_link(
     """
     card = _get_or_404(db, card_id)
     authorize_board(db, principal, card.board_id, Access.WRITE)
-    db.add(CardLink(card_id=card.id, label=payload.label, url=payload.url))
+    acting = acting_token(principal)
+    db.add(
+        CardLink(
+            card_id=card.id,
+            label=payload.label,
+            url=payload.url,
+            kind=payload.kind.value,
+            added_by=principal.email,
+            added_by_agent_label=acting["agent_label"],
+        )
+    )
     db.commit()
     return _attach_one(db, card)
+
+
+@router.post(
+    "/{card_id}/verdicts",
+    response_model=VerdictRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_verdict(
+    card_id: int,
+    payload: VerdictCreate,
+    db: Session = Depends(get_db),
+    principal: User = Depends(get_principal),
+) -> CardVerdict:
+    """Record a reviewer verdict — ``pass``, ``fail`` or ``needs_po`` — on a card
+    (PAN-268). Append-only: it never edits an earlier verdict, so history is kept and the
+    newest is the card's current ``verdict``. ``evidence_ids`` must be links on this card
+    (``422``). WRITE-gated; the giver (and agent label, if a labelled token) is recorded."""
+    card = _get_or_404(db, card_id)
+    authorize_board(db, principal, card.board_id, Access.WRITE)
+    evidence = list(dict.fromkeys(payload.evidence_ids or []))
+    if evidence:
+        found = set(
+            db.scalars(
+                select(CardLink.id).where(CardLink.card_id == card.id, CardLink.id.in_(evidence))
+            )
+        )
+        missing = [i for i in evidence if i not in found]
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"evidence link(s) {missing} are not on this card",
+            )
+    acting = acting_token(principal)
+    verdict = CardVerdict(
+        card_id=card.id,
+        verdict=payload.verdict.value,
+        summary=payload.summary,
+        evidence_ids=evidence or None,
+        actor_user_id=principal.id,
+        actor_label=principal.email,
+        actor_kind=acting["kind"],
+        actor_agent_label=acting["agent_label"],
+    )
+    db.add(verdict)
+    record_activity(
+        db,
+        principal,
+        board_id=card.board_id,
+        entity_type="card",
+        entity_id=card.id,
+        action="updated",
+        summary=f"verdict {payload.verdict.value} on {card.ticket_number}",
+    )
+    db.commit()
+    db.refresh(verdict)
+    return verdict
+
+
+@router.get("/{card_id}/verdicts", response_model=list[VerdictRead])
+def list_verdicts(
+    card_id: int,
+    db: Session = Depends(get_db),
+    principal: User = Depends(get_principal),
+) -> list[CardVerdict]:
+    """A card's verdict history, newest first (PAN-268)."""
+    card = _get_or_404(db, card_id)
+    authorize_board(db, principal, card.board_id, Access.READ)
+    return list(
+        db.scalars(
+            select(CardVerdict)
+            .where(CardVerdict.card_id == card.id)
+            .order_by(CardVerdict.id.desc())
+        )
+    )
 
 
 @router.delete("/{card_id}/links/{link_id}", response_model=CardRead)

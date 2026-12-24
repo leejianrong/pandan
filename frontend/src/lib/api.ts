@@ -51,6 +51,7 @@ export interface Card {
   // null), and the board-scoped labels attached to this card.
   priority: Priority;
   risk?: Risk;
+  verdict?: Verdict | null;
   acceptance?: Criterion[];
   acceptance_progress?: AcceptanceProgress | null;
   due_date: string | null;
@@ -149,7 +150,39 @@ export interface CardLink {
   id: number;
   label: string;
   url: string;
+  // PAN-267: what it is evidence of ("link" = a plain work-link), and who added it.
+  kind?: "link" | "pr" | "ci_run" | "screenshot" | "recording" | "note" | "artifact";
+  added_by?: string | null;
+  added_by_agent_label?: string | null;
   created_at: string;
+}
+
+// A reviewer verdict (PAN-268). Append-only; the card carries the latest.
+export type VerdictValue = "pass" | "fail" | "needs_po";
+export interface Verdict {
+  id: number;
+  card_id: number;
+  verdict: VerdictValue;
+  summary: string | null;
+  evidence_ids: number[];
+  actor_label: string | null;
+  actor_kind: string;
+  actor_agent_label: string | null;
+  created_at: string;
+}
+
+export async function addVerdict(
+  cardId: number,
+  verdict: VerdictValue,
+  summary?: string,
+): Promise<Verdict> {
+  const res = await fetch(`${API}/cards/${cardId}/verdicts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ verdict, summary: summary || undefined }),
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
 }
 
 // A note/comment on a card (KAN-33): a body authored by a user. Not inlined on

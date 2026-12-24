@@ -201,6 +201,8 @@ MCP_TO_CLI: dict[str, tuple[str, ...]] = {
     # PAN-262 — the cross-project read pair ADR 0019 was amended to admit
     "portfolio": ("portfolio",),
     "needs_you": ("needs-you",),
+    # PAN-268 — the one write the verdict card adds to the frozen surface
+    "add_verdict": ("verdict",),
 }
 
 # MCP tools with no CLI route. **Asserted empty** — that assertion IS the deliverable of
@@ -582,11 +584,11 @@ def test_the_four_gaps_kan_502_closed_are_reachable():
 
 
 def test_the_mcp_surface_is_still_the_frozen_count():
-    """ADR 0019 froze the surface (62 tools as of the portfolio/needs_you amendment,
+    """ADR 0019 froze the surface (63 tools as of the add_verdict amendment,
     up from 58 at the no-default-board `use_board` amendment, 57 at M8 V59, KAN-980, 56 at
     M8 V57, up from 54 at M9 V69, up from the original 49); ``mcp/tests/test_schema.py``
     is the authoritative pin. Restating the count here is what makes the ``cli``
     job notice a *removal* on the MCP side, which is the direction that would
     break parity from the other end — and it keeps this file's own mapping honest
     about its scope."""
-    assert len(mcp_tool_names()) == 62
+    assert len(mcp_tool_names()) == 63

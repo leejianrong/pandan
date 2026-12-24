@@ -67,6 +67,9 @@ from pandan_mcp.server import mcp
 #: **Amended again 2026-12-23 (PAN-262)**: +2 read tools (``portfolio``/``needs_you``)
 #: — the cross-project view and the cross-board "waiting on you" list an agent
 #: orchestrating several projects needs without shelling out.
+#: **Amended again 2026-12-24 (PAN-268)**: +1 write tool (``add_verdict``) — the
+#: machine-readable reviewer verdict a merge gate reads; a reviewing agent must be able
+#: to record it without a shell.
 FROZEN_TOOLS = frozenset(
     {
         "list_boards", "create_board", "get_board", "update_board", "delete_board",
@@ -87,11 +90,11 @@ FROZEN_TOOLS = frozenset(
         "list_cycles", "create_cycle", "delete_cycle", "cycle_metrics", "close_cycle",
         "list_planning_intervals", "planning_interval_metrics",
         "warmup", "use_board",
-        "portfolio", "needs_you",
+        "portfolio", "needs_you", "add_verdict",
     }
 )
 
-FROZEN_TOOL_COUNT = 62
+FROZEN_TOOL_COUNT = 63
 
 _WHY_FROZEN = """
 The MCP tool surface is FROZEN at {count} tools by ADR 0019 (V49, amended M9 V69,

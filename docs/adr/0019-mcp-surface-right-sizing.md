@@ -872,3 +872,25 @@ earlier amendments; compare deltas only. `portfolio` is the expensive one (six a
 **Both freeze pins moved in the same PR**: `FROZEN_TOOLS`/`FROZEN_TOOL_COUNT` (60 → 62) in
 [`mcp/tests/test_schema.py`](../../mcp/tests/test_schema.py), and `MCP_TO_CLI` plus the restated count in
 `pandan-cli/tests/test_parity.py`.
+
+
+## Amendment: the `add_verdict` tool (2026-12-24, PAN-268)
+
+One **write** tool, 62 → 63, with the matching CLI verb (`pandan verdict`) in the same PR.
+
+**Why a tool.** A reviewer verdict (`pass` / `fail` / `needs_po`, with a summary and the evidence links it
+rests on) is what a merge gate reads, and the agents that produce it are the ones this surface exists for:
+a hosted-MCP-only reviewer cannot shell out. It is append-only, so it widens nothing destructive, and the
+agent's label is recorded on the row. Reading the *latest* verdict needs no tool (it rides on every card
+read); the history is `GET /cards/{id}/verdicts` and is CLI/API only. Evidence links (PAN-267) are an
+argument on the existing `add_link` (`kind`), not a tool.
+
+**Measurement**, `mcp/scripts/measure_tool_schema_tokens.py`, same row as the previous amendment:
+
+| surface | tools | compact | `indent=2` |
+|---|---:|---:|---:|
+| before | 62 | 13,985 | 20,041 |
+| **after (+`add_verdict`, `add_link` gains `kind`)** | **63** | **14,317** | **20,551** |
+| **delta** | **+1** | **+332** | **+510** |
+
+Both freeze pins and the parity map (`add_verdict` → `verdict`) moved in the same PR.

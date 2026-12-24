@@ -168,7 +168,7 @@ def _attach_pr_link(db: Session, card: Card, url: str) -> None:
     if existing is not None:
         logger.info("autosync PR link already present card=%s url=%s", card.id, url)
         return
-    db.add(CardLink(card_id=card.id, label=PR_LINK_LABEL, url=url))
+    db.add(CardLink(card_id=card.id, label=PR_LINK_LABEL, url=url, kind="pr"))
     logger.info("autosync attached PR link card=%s url=%s", card.id, url)
 
 

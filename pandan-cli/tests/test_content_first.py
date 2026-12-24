@@ -635,6 +635,7 @@ EMPTY_RESULTS: dict[str, dict | None] = {
     "needs-human": None,
     "resolve": None,
     "criterion": None,
+    "verdict": None,
     "comment add": None,
     "board create": None,
     "epic create": None,

@@ -32,6 +32,8 @@ import {
   type BoardLifecycle,
   updateCard,
   markCriterion,
+  addVerdict,
+  type VerdictValue,
   type CriterionStatus,
   updateEpic,
   type Board,
@@ -320,6 +322,15 @@ export async function addCard(payload: CardCreate): Promise<void> {
 
 export async function editCard(id: number, payload: CardUpdate): Promise<void> {
   await updateCard(id, payload);
+  await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
+}
+
+export async function recordVerdict(
+  cardId: number,
+  verdict: VerdictValue,
+  summary?: string,
+): Promise<void> {
+  await addVerdict(cardId, verdict, summary);
   await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
 }
 

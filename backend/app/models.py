@@ -542,8 +542,21 @@ class CardLink(Base):
     """
 
     __tablename__ = "card_link"
+    __table_args__ = (
+        # Evidence kind (PAN-267). ``link`` is the pre-existing plain work-link.
+        CheckConstraint(
+            "kind IN ('link', 'pr', 'ci_run', 'screenshot', 'recording', 'note', 'artifact')",
+            name="ck_card_link_kind",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # What the link is evidence *of* (PAN-267), and who attached it. ``added_by`` is the
+    # user's email and ``added_by_agent_label`` the agent token's label (NULL = a human),
+    # both copied at write time like ``Activity`` so they outlive a deleted user/token.
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="link")
+    added_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    added_by_agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     card_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("card.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -585,6 +598,35 @@ class CardComment(Base):
     )
     author_agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class CardVerdict(Base):
+    """A reviewer's verdict on a card (PAN-268): ``pass``, ``fail`` or ``needs_po``, with
+    an optional summary and the evidence links (ids of this card's ``card_link`` rows) it
+    rests on. **Append-only** — a new verdict never edits an old one, so the history is the
+    record and the latest row is the current verdict. Who gave it is copied onto the row."""
+
+    __tablename__ = "card_verdict"
+    __table_args__ = (
+        CheckConstraint("verdict IN ('pass', 'fail', 'needs_po')", name="ck_card_verdict"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    card_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("card.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    verdict: Mapped[str] = mapped_column(String(16), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    evidence_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_label: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    actor_kind: Mapped[str] = mapped_column(String(8), nullable=False, server_default="human")
+    actor_agent_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
