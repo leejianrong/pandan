@@ -20,6 +20,7 @@ import {
   listCards,
   generateCycles,
   listCycles,
+  closeCycleApi,
   listEpics,
   listLabels,
   updateLabel,
@@ -222,6 +223,15 @@ export async function refetchCycles(): Promise<void> {
   ) {
     sprintStore.selection = "active";
   }
+}
+
+// Close a past-due cycle and roll its unfinished cards on (PAN-239), then reload.
+export async function closeCycle(cycleId: number, rolloverTo: number | null): Promise<number> {
+  const id = boardStore.activeBoardId;
+  if (id == null) return 0;
+  const done = await closeCycleApi(id, cycleId, rolloverTo);
+  await Promise.all([refetchCycles(), refetch(), refetchBacklog()]);
+  return done.rolled_over_count;
 }
 
 // Opt the active board into sprints: a run of back-to-back cycles, then reload so

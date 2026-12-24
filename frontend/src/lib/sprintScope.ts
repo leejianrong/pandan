@@ -28,6 +28,14 @@ export function activeCycle(cycles: Cycle[], now: number): Cycle | null {
   return null;
 }
 
+// Open cycles whose window has ended (PAN-239). Ending is a date, never an event:
+// nothing rolls over by itself (M8 D9), so these are what a person still has to close.
+export function pastDueCycles(cycles: Cycle[], now: number): Cycle[] {
+  return cycles
+    .filter((c) => !c.closed_at && c.ends_on && Date.parse(c.ends_on) <= now)
+    .sort((a, b) => (a.ends_on ?? "").localeCompare(b.ends_on ?? ""));
+}
+
 function doneTooOld(card: Card, now: number): boolean {
   if (card.column !== "done") return false;
   const when = Date.parse(card.done_at ?? card.updated_at);

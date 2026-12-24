@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { activeCycle, scopeCards, serverDropIndex } from "../src/lib/sprintScope";
+import { activeCycle, pastDueCycles, scopeCards, serverDropIndex } from "../src/lib/sprintScope";
 import type { Card, Cycle } from "../src/lib/api";
 
 // The pure rules behind the sprint-scoped board (PAN-235) and the 14-day Done hide
@@ -119,4 +119,10 @@ test("serverDropIndex counts hidden cards ahead of the drop", () => {
   expect(serverDropIndex(all, "todo", 2, [4, 5, 2])).toBe(4);
   // drag 4 to the top of the visible list: before 2.
   expect(serverDropIndex(all, "todo", 4, [4, 2, 5])).toBe(1);
+});
+
+test("past-due cycles are the open ones whose end has passed, oldest first", () => {
+  const cycles = [cycle(1, -30, -16, true), cycle(2, -15, -1), cycle(3, -29, -15), cycle(4, -1, 13)];
+  expect(pastDueCycles(cycles, NOW).map((c) => c.id)).toEqual([3, 2]); // 1 is closed, 4 is current
+  expect(pastDueCycles([], NOW)).toEqual([]);
 });
