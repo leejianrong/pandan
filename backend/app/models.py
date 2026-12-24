@@ -116,6 +116,13 @@ class Board(Base):
     lifecycle: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="active"
     )
+    # Definition of Done (PAN-269): a board-level checklist ``[{"id": int, "text": str}]``
+    # shown on every card, and ``dod_strict`` makes moving a card into ``done`` refuse
+    # while any item is unchecked on it. Ids are stable and never reused, like criteria.
+    definition_of_done: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    dod_strict: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     # The risk tier a new card on this board starts at (PAN-266). ``normal`` unless set.
     default_risk: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="normal"
@@ -767,6 +774,9 @@ class Card(Base):
     # side table would add a join to every card read for no query we run. ``id`` is stable
     # within the card (never reused), so a reviewer's mark survives a reorder.
     acceptance: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Ids of the board's Definition-of-Done items checked on this card (PAN-269). An id the
+    # board has since removed is ignored on read.
+    dod_checked: Mapped[list | None] = mapped_column(JSON, nullable=True)
     # Optional due date (M5 V11). NULL = no due date. The *overdue* signal
     # (due_date < now AND not done) is derived in the query API, not stored.
     due_date: Mapped[datetime | None] = mapped_column(

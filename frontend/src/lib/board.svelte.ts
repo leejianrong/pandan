@@ -32,6 +32,7 @@ import {
   type BoardLifecycle,
   updateCard,
   markCriterion,
+  checkDod,
   addVerdict,
   type VerdictValue,
   type CriterionStatus,
@@ -139,8 +140,14 @@ export async function editBoard(
   name: string,
   workspaceId?: number | null,
   lifecycle?: BoardLifecycle,
+  dod?: { items: { id?: number; text: string }[]; strict: boolean },
 ): Promise<void> {
-  await updateBoard(id, { name, workspace_id: workspaceId, lifecycle });
+  await updateBoard(id, {
+    name,
+    workspace_id: workspaceId,
+    lifecycle,
+    ...(dod ? { definition_of_done: dod.items, dod_strict: dod.strict } : {}),
+  });
   await refetchBoards();
 }
 
@@ -322,6 +329,11 @@ export async function addCard(payload: CardCreate): Promise<void> {
 
 export async function editCard(id: number, payload: CardUpdate): Promise<void> {
   await updateCard(id, payload);
+  await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
+}
+
+export async function toggleDod(cardId: number, itemId: number, checked: boolean): Promise<void> {
+  await checkDod(cardId, itemId, checked);
   await Promise.all([refetch(), refetchEpics(), refetchBacklog()]);
 }
 

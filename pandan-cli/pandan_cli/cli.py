@@ -918,6 +918,18 @@ def _card_block(card: dict[str, Any], *, limit: int = DEFAULT_MAX_TEXT_CHARS) ->
         block = "\n".join((block, f"risk:\t{card['risk']}"))
     if card.get("acceptance"):
         block = "\n".join((block, _criteria_lines(card)))
+    if card.get("dod"):
+        done = sum(1 for i in card["dod"] if i.get("checked"))
+        block = "\n".join(
+            (
+                block,
+                f"definition of done ({done}/{len(card['dod'])}):",
+                *(
+                    f"{n}\t[{'x' if i.get('checked') else ' '}]\t{_flatten(str(i['text']))}"
+                    for n, i in enumerate(card["dod"], start=1)
+                ),
+            )
+        )
     evidence = [lk for lk in card.get("links") or [] if lk.get("kind", "link") != "link"]
     if evidence:
         rows = [
@@ -2562,6 +2574,43 @@ def _acceptance_edit(
     return {"acceptance": kept + [{"text": t} for t in args.add_criterion]}
 
 
+def _dod_card_edit(
+    client: PandanClient, card_id: int, args: argparse.Namespace
+) -> dict[str, Any]:
+    """The ``dod_checked`` kwarg for ``update`` (PAN-269): ``--check-dod N`` /
+    ``--uncheck-dod N`` (1-based, as ``get`` numbers the board's items) edit the card's
+    checked set. The API replaces the whole set, so read it first. No flag → nothing sent."""
+    if not (args.check_dod or args.uncheck_dod):
+        return {}
+    items = client.get_card(card_id).get("dod") or []
+    checked = {i["id"] for i in items if i.get("checked")}
+    for numbers, add in ((args.check_dod or [], True), (args.uncheck_dod or [], False)):
+        for n in numbers:
+            if not 1 <= n <= len(items):
+                raise CliError(
+                    f"the board's Definition of Done has {len(items)} items; there is no "
+                    f"number {n}",
+                    code="invalid_input",
+                )
+            (checked.add if add else checked.discard)(items[n - 1]["id"])
+    return {"dod_checked": sorted(checked)}
+
+
+def _dod_board_edit(
+    client: PandanClient, board_id: int, args: argparse.Namespace
+) -> dict[str, Any]:
+    """The ``definition_of_done`` kwarg for ``board update`` (PAN-269): ``--dod`` appends
+    items to the existing checklist (echoing ids, so cards' checks survive) and
+    ``--clear-dod`` empties it."""
+    if args.clear_dod:
+        return {"definition_of_done": []}
+    if not args.dod:
+        return {}
+    current = client.get_board(board_id).get("definition_of_done") or []
+    kept = [{"id": i["id"], "text": i["text"]} for i in current]
+    return {"definition_of_done": kept + [{"text": t} for t in args.dod]}
+
+
 def _cmd_criterion(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
     """``pandan criterion CARD N STATUS`` — mark the Nth (1-based, as ``get`` lists them)
     acceptance criterion of a card."""
@@ -2595,6 +2644,7 @@ def _cmd_update(client: PandanClient, config: Config, args: argparse.Namespace) 
         parked=args.parked,
         **({"risk": args.risk} if args.risk else {}),
         **_acceptance_edit(client, card_id, args),
+        **_dod_card_edit(client, card_id, args),
     )
 
 
@@ -2911,6 +2961,8 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
     ``--token-stdin``."""
     secret = _read_secret_arg(args)
     fields = {
+        **_dod_board_edit(client, args.board_id, args),
+        **({"dod_strict": args.dod_strict} if args.dod_strict is not None else {}),
         "name": args.name,
         "key": args.key,
         "lifecycle": args.lifecycle,
@@ -2925,6 +2977,7 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
     if all(value is None for value in fields.values()):
         raise CliError(
             "nothing to update (pass --name / --key / --lifecycle / --default-risk / --workspace / "
+            "--dod / --clear-dod / --dod-strict|--no-dod-strict / "
             "--autosync-enabled|-disabled / "
             "--autosync-advance-to-done|--no-autosync-advance-to-done / "
             "--outbound-webhook-url / --outbound-webhook-secret[-stdin] / "
@@ -4183,6 +4236,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_update.add_argument(
         "--clear-criteria", action="store_true", help="remove every acceptance criterion"
     )
+    p_update.add_argument(
+        "--check-dod", type=int, action="append", metavar="N",
+        help="check the Nth Definition-of-Done item (as `get` numbers them; repeatable)",
+    )
+    p_update.add_argument(
+        "--uncheck-dod", type=int, action="append", metavar="N",
+        help="uncheck the Nth Definition-of-Done item (repeatable)",
+    )
     p_update.add_argument("--due", metavar="ISO", help="due date (ISO-8601 timestamp)")
     p_update.add_argument(
         "--label", type=int, action="append", metavar="LABEL_ID",
@@ -4487,6 +4548,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_board_update.add_argument(
         "--lifecycle", choices=BOARD_LIFECYCLES, help="set the project's lifecycle state"
+    )
+    p_board_update.add_argument(
+        "--dod", action="append", metavar="TEXT",
+        help="append a Definition-of-Done checklist item (repeatable; existing ones are kept)",
+    )
+    p_board_update.add_argument(
+        "--clear-dod", action="store_true", help="remove the whole Definition of Done"
+    )
+    p_board_update.add_argument(
+        "--dod-strict", dest="dod_strict", action="store_const", const=True, default=None,
+        help="refuse moving a card to done until it has every DoD item checked",
+    )
+    p_board_update.add_argument(
+        "--no-dod-strict", dest="dod_strict", action="store_const", const=False,
+        help="stop refusing; the checklist stays advisory",
     )
     p_board_update.add_argument(
         "--default-risk", dest="default_risk", choices=RISKS,

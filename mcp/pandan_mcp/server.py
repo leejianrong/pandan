@@ -295,6 +295,8 @@ def update_board(
     key: str | None = None,
     lifecycle: str | None = None,
     default_risk: Risk | None = None,
+    definition_of_done: list[dict[str, Any]] | None = None,
+    dod_strict: bool | None = None,
     autosync_enabled: bool | None = None,
     autosync_advance_to_done: bool | None = None,
     outbound_webhook_url: str | None = None,
@@ -305,6 +307,9 @@ def update_board(
     """Update a board's settings (only the arguments you pass are changed): ``name``;
     ``lifecycle`` (``active``/``maintenance``/``incubating``/``paused``/``archived``);
     ``default_risk`` (low/normal/high — the risk a new card here starts at);
+    ``definition_of_done`` (**replaces** the board's checklist: a list of ``{"text", "id"?}``,
+    ``[]`` clears it, echo an ``id`` to keep an item) and ``dod_strict`` (when true, moving
+    a card to done is refused until the card has every item checked);
     ``key`` (the board-local ref prefix — safe to change, since nothing about a card
     is stored per key and the canonical ``KAN-…`` ticket never moves; 422 if malformed
     or reserved, 409 if another of your boards uses it);
@@ -325,6 +330,8 @@ def update_board(
         key=key,
         lifecycle=lifecycle,
         default_risk=default_risk,
+        definition_of_done=definition_of_done,
+        dod_strict=dod_strict,
         autosync_enabled=autosync_enabled,
         autosync_advance_to_done=autosync_advance_to_done,
         outbound_webhook_url=outbound_webhook_url,
@@ -644,6 +651,7 @@ def update_card(
     parked: bool | None = None,
     risk: Risk | None = None,
     acceptance: list[dict[str, Any]] | None = None,
+    dod_checked: list[int] | None = None,
 ) -> dict[str, Any]:
     """Edit a story's fields (only the arguments you pass are changed). Use
     move_card to change column/position, not this. ``priority`` re-ranks;
@@ -656,7 +664,10 @@ def update_card(
     (low/normal/high); ``acceptance`` **replaces** the whole checklist (``[]`` clears it):
     each item is ``{"text": ..., "status"?: "untested"|"pass"|"fail", "id"?}`` — echo an
     existing item's ``id`` to keep it (and mark it by changing ``status``); an item with no
-    ``id`` is new. Authorized via the card's own board — no ``board_id`` needed.
+    ``id`` is new; ``dod_checked`` **replaces** the set of the board's Definition-of-Done
+    item ids checked on this card (the board's items and this card's checks are the ``dod``
+    list on a card read; an unmet strict DoD makes ``move_card`` to done a 422). Authorized
+    via the card's own board — no ``board_id`` needed.
     """
     return _client_instance().update_card(
         card_id,
@@ -672,6 +683,7 @@ def update_card(
         parked=parked,
         risk=risk,
         acceptance=acceptance,
+        dod_checked=dod_checked,
     )
 
 

@@ -165,6 +165,42 @@ class AcceptanceProgress(BaseModel):
     failed: int
 
 
+MAX_DOD_ITEMS = 30
+MAX_DODS = MAX_DOD_ITEMS
+
+
+class DodItemInput(BaseModel):
+    """One Definition-of-Done item as a client writes it (PAN-269); ``id`` echoes an
+    existing item to keep it, omitted for a new one."""
+
+    id: int | None = None
+    text: Annotated[str, Field(min_length=1, max_length=MAX_CRITERION_LEN)]
+
+    @field_validator("text")
+    @classmethod
+    def text_non_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("item text must not be empty")
+        return v.strip()
+
+
+class DodItem(BaseModel):
+    id: int
+    text: str
+
+
+class CardDodItem(BaseModel):
+    """A board DoD item as it stands on one card."""
+
+    id: int
+    text: str
+    checked: bool
+
+
+class DodCheck(BaseModel):
+    checked: bool
+
+
 STORY_POINTS = {1, 2, 3, 5, 8, 13}
 
 
@@ -243,6 +279,9 @@ class CardUpdate(BaseModel):
     # ``id`` keep their identity. To mark one item without racing a whole-list write, use
     # ``POST /cards/{id}/acceptance/{item_id}``. Explicit null is a 422.
     acceptance: Annotated[list[CriterionInput] | None, Field(max_length=MAX_CRITERIA)] = None
+    # PAN-269: REPLACES the set of the board's Definition-of-Done item ids checked on this
+    # card (``[]`` unchecks all); an id the board lacks is a 422; null is a 422.
+    dod_checked: Annotated[list[int] | None, Field(max_length=MAX_DOD_ITEMS)] = None
     due_date: datetime | None = None
     label_ids: Annotated[list[int] | None, Field(max_length=MAX_LABEL_IDS)] = None
     # Mark/unmark deliberately parked (M8 V56, KAN-977). Unlike epic_id/cycle_id,
@@ -260,7 +299,7 @@ class CardUpdate(BaseModel):
             raise ValueError("title must not be empty")
         return v
 
-    @field_validator("risk", "acceptance")
+    @field_validator("risk", "acceptance", "dod_checked")
     @classmethod
     def not_null(cls, v):
         if v is None:
@@ -721,6 +760,9 @@ class CardRead(BaseModel):
     # The latest reviewer verdict (PAN-268), or null; the full history is
     # ``GET /cards/{id}/verdicts``.
     verdict: VerdictRead | None = None
+    # The board's Definition of Done with this card's checks (PAN-269); empty when the
+    # board has none. Attached by the router from the board row.
+    dod: list[CardDodItem] = []
     created_at: datetime
     updated_at: datetime
     # When the card last entered ``done`` (PAN-237); null while it is not done.
@@ -937,6 +979,9 @@ class BoardUpdate(BaseModel):
     key: Annotated[str | None, Field(max_length=MAX_BOARD_KEY_LEN)] = None
     lifecycle: BoardLifecycle | None = None
     default_risk: RiskEnum | None = None
+    # PAN-269. The list REPLACES the checklist (``[]`` clears it); explicit null is a 422.
+    definition_of_done: Annotated[list[DodItemInput] | None, Field(max_length=MAX_DODS)] = None
+    dod_strict: bool | None = None
     autosync_enabled: bool | None = None
     autosync_advance_to_done: bool | None = None
     outbound_webhook_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
@@ -953,7 +998,7 @@ class BoardUpdate(BaseModel):
             raise ValueError("name must not be empty")
         return v
 
-    @field_validator("lifecycle", "default_risk")
+    @field_validator("lifecycle", "default_risk", "definition_of_done", "dod_strict")
     @classmethod
     def lifecycle_not_null(cls, v):
         # Unlike the webhook fields, a board always has a lifecycle: omit it to leave
@@ -1049,6 +1094,14 @@ class BoardRead(BaseModel):
     lifecycle: BoardLifecycle = BoardLifecycle.active
     # PAN-266: the risk tier a new card here starts at.
     default_risk: RiskEnum = RiskEnum.normal
+    # PAN-269: the board's Definition of Done and whether it gates moving to done.
+    definition_of_done: list[DodItem] = []
+    dod_strict: bool = False
+
+    @field_validator("definition_of_done", mode="before")
+    @classmethod
+    def _no_dod_is_empty(cls, v):
+        return [] if v is None else v
     # The owning user (UUID), or null for an unclaimed board (e.g. the migrated
     # default board). Server-enforced ownership checks arrive in V8.
     owner_id: uuid.UUID | None

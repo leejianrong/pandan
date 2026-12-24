@@ -27,6 +27,9 @@
   let workspaceId = $state("");
   // The project's lifecycle state (PAN-257).
   let lifecycle = $state<BoardLifecycle>("active");
+  // Definition of Done (PAN-269): one item per line, plus the strict gate.
+  let dodText = $state("");
+  let dodStrict = $state(false);
   const lifecycleOptions: SelectOption[] = BOARD_LIFECYCLES.map((v) => ({
     value: v,
     label: v[0].toUpperCase() + v.slice(1),
@@ -81,6 +84,8 @@
     name = b?.name ?? "";
     workspaceId = b?.workspace_id != null ? String(b.workspace_id) : "";
     lifecycle = b?.lifecycle ?? "active";
+    dodText = (b?.definition_of_done ?? []).map((i) => i.text).join("\n");
+    dodStrict = b?.dod_strict ?? false;
     mode = "renaming";
   }
   function cancel() {
@@ -106,7 +111,20 @@
       if (!b || !trimmed) return;
       busy = true;
       try {
-        await editBoard(b.id, trimmed, workspaceId ? Number(workspaceId) : null, lifecycle);
+        // Keep an item's id when its text is unchanged, so cards' checks survive an edit.
+        const existing = b.definition_of_done ?? [];
+        const items = dodText
+          .split("\n")
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .map((text) => {
+            const hit = existing.find((i) => i.text === text);
+            return hit ? { id: hit.id, text } : { text };
+          });
+        await editBoard(b.id, trimmed, workspaceId ? Number(workspaceId) : null, lifecycle, {
+          items,
+          strict: dodStrict,
+        });
         cancel();
       } finally {
         busy = false;
@@ -151,6 +169,18 @@
       <div class="board-workspace-select">
         <Select aria-label="Lifecycle" bind:value={lifecycle} options={lifecycleOptions} />
       </div>
+      {#if mode === "renaming"}
+        <textarea
+          class="dod-edit"
+          rows="3"
+          bind:value={dodText}
+          placeholder="Definition of done — one item per line"
+          aria-label="Definition of done"
+        ></textarea>
+        <label class="dod-strict">
+          <input type="checkbox" bind:checked={dodStrict} /> Block moving to Done until checked
+        </label>
+      {/if}
       <button type="submit" class="primary" disabled={!name.trim() || busy}>
         {mode === "creating" ? "Create" : "Save"}
       </button>

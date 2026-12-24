@@ -546,6 +546,10 @@ def update_board(
         # The *caller's* membership gates a set (M9 V67) — an explicit ``null``
         # clears the link back to a personal board and needs no membership check.
         _reject_non_member_workspace(db, principal, data["workspace_id"])
+    if "definition_of_done" in data:
+        data["definition_of_done"] = _normalise_dod(
+            data["definition_of_done"], board.definition_of_done
+        )
     for field, value in data.items():
         setattr(board, field, value)
     record_activity(
@@ -561,6 +565,28 @@ def update_board(
     db.refresh(board)
     _attach_owner_emails(db, [board])
     return board
+
+
+def _normalise_dod(sent: list[dict], existing: list[dict] | None) -> list[dict] | None:
+    """The stored Definition of Done from a client's list (PAN-269): an echoed id keeps its
+    item (so cards' checks survive a rename or reorder), a new item gets one past the highest
+    ever on the board, and an unknown or repeated id is a ``422`` rather than a silent
+    renumber."""
+    known = {item["id"] for item in existing or []}
+    next_id = max(known, default=0) + 1
+    out, seen = [], set()
+    for item in sent:
+        item_id = item.get("id")
+        if item_id is None:
+            item_id, next_id = next_id, next_id + 1
+        elif item_id not in known or item_id in seen:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"definition_of_done item {item_id} is not on this board (or repeated)",
+            )
+        seen.add(item_id)
+        out.append({"id": item_id, "text": item["text"]})
+    return out or None
 
 
 @router.delete("/{board_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -5958,3 +5958,38 @@ def test_verdict_records_then_shows_the_card_with_evidence_and_verdict(monkeypat
     assert "4\tscreenshot\thttps://s/1.png\tagent:qa-bot" in out
     assert "https://plain" not in out  # plain links are not evidence
     assert "verdict:\tfail\t(agent:qa-bot)\tmisaligned" in out
+
+
+def test_board_update_dod_appends_keeping_ids_and_strict_is_a_tristate(monkeypatch, env):
+    class F(FakeClient):
+        def get_board(self, board_id):
+            return {"definition_of_done": [{"id": 3, "text": "tests"}]}
+
+    fake = patch_client(monkeypatch, F(result={"id": 5}))
+    assert cli.run(["board", "update", "5", "--dod", "docs", "--dod-strict"]) == 0
+    kw = next(kw for name, kw in fake.calls if name == "update_board")
+    assert kw["definition_of_done"] == [{"id": 3, "text": "tests"}, {"text": "docs"}]
+    assert kw["dod_strict"] is True
+
+
+def test_update_check_dod_sends_the_full_checked_set_by_item_number(monkeypatch, env):
+    class F(FakeClient):
+        def get_card(self, card_id):
+            return {"dod": [{"id": 4, "text": "a", "checked": True},
+                            {"id": 9, "text": "b", "checked": False}]}
+
+    fake = patch_client(monkeypatch, F(result={"id": 7}))
+    assert cli.run(["update", "7", "--check-dod", "2", "--uncheck-dod", "1"]) == 0
+    kw = next(kw for name, kw in fake.calls if name == "update_card")
+    assert kw["dod_checked"] == [9]
+
+
+def test_the_card_block_lists_the_definition_of_done(monkeypatch, env, capsys):
+    card = {"id": 7, "ticket_number": "KAN-7", "title": "t", "column": "todo",
+            "dod": [{"id": 4, "text": "tests", "checked": True},
+                    {"id": 9, "text": "docs", "checked": False}]}
+    patch_client(monkeypatch, FakeClient(result=card))
+    assert cli.run(["get", "7"]) == 0
+    out = capsys.readouterr().out
+    assert "definition of done (1/2):" in out
+    assert "1\t[x]\ttests" in out and "2\t[ ]\tdocs" in out

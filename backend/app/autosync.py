@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 
 from .board_seq import ParsedRef, find_ref
 from .db import SessionLocal
+from .dod import unchecked_dod
 from .models import Board, Card, CardComment, CardLink
 from .notifications import record_notification
 from .ordering import next_position, renumber_column
@@ -183,6 +184,11 @@ def _advance_to_done(db: Session, card: Card) -> None:
     """Move ``card`` to the ``done`` column (append to its end) and re-sequence the
     source column, mirroring ``routers/cards.py``'s move semantics."""
     if card.column == DONE_COLUMN:
+        return
+    if unchecked_dod(db, card):
+        # A strict Definition of Done (PAN-269) holds here too: a merged PR does not
+        # get around it. The card stays put and a person checks it off and moves it.
+        logger.info("autosync left card=%s: Definition of Done not met", card.id)
         return
     source_column = card.column
     card.column = DONE_COLUMN
