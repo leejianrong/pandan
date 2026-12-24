@@ -684,6 +684,9 @@
                             <span>{c.author_agent_label}</span><AgentChip />
                           {/if}
                           <time datetime={c.created_at}>{formatWhen(c.created_at)}</time>
+                          {#if c.edited_at}<span class="edited" title={formatWhen(c.edited_at)}
+                              >(edited)</span
+                            >{/if}
                           {#if ownComment(c)}
                             <button
                               type="button"

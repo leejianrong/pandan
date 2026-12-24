@@ -196,6 +196,7 @@ export interface Comment {
   // ADR 0027: the agent token's label when an agent wrote it; null for a human.
   author_agent_label?: string | null;
   created_at: string;
+  edited_at?: string | null;
 }
 
 export interface CardCreate {
