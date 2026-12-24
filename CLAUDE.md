@@ -208,7 +208,7 @@ folded into the headline and deliberately **not** compacted, because unlike `inp
 Both measurements are re-runnable —
 `mcp/scripts/measure_tool_schema_tokens.py` for the resident schema,
 `mcp/scripts/measure_read_payload_tokens.py` for per-read payloads. **The surface (63 tools as of the
-portfolio/needs_you amendment, PAN-262) is pinned by `mcp/tests/test_schema.py` — adding a tool is an ADR amendment, not a fixture edit**
+add_verdict amendment, PAN-268) is pinned by `mcp/tests/test_schema.py` — adding a tool is an ADR amendment, not a fixture edit**
 (adding an *argument*, as KAN-501 and V67's `workspace_id` (originally `team_id`) did, is not). **Per-slice status goes stale here
 faster than anywhere else in this file; read [docs/milestone-8/SLICES.md](docs/milestone-8/SLICES.md)/
 [docs/milestone-9/SLICES.md](docs/milestone-9/SLICES.md) and the board, not this paragraph.**
