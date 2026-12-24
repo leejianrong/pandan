@@ -33,6 +33,7 @@
     markAcceptance,
     addAcceptance,
     recordVerdict,
+    toggleDod,
   } from "../board.svelte";
   import { session } from "../session.svelte";
   import { displayRef } from "../tickets";
@@ -74,6 +75,18 @@
       newCriterion = "";
     } finally {
       criteriaBusy = false;
+    }
+  }
+
+  // --- Definition of Done (PAN-269): board checklist, checks apply immediately ----
+  let dodBusy = $state(false);
+  async function toggle(itemId: number, checked: boolean) {
+    if (dodBusy || !card) return;
+    dodBusy = true;
+    try {
+      await toggleDod(card.id, itemId, checked);
+    } finally {
+      dodBusy = false;
     }
   }
 
@@ -524,6 +537,28 @@
                 Decided <strong>{card.decision.answer}</strong> — {card.decision.question}
                 {#if card.decision.answered_by}({card.decision.answered_by}){/if}
               </p>
+            {/if}
+            {#if card.dod && card.dod.length > 0}
+              <section class="criteria" aria-label="Definition of done">
+                <span class="field-label">
+                  Definition of done ({card.dod.filter((i) => i.checked).length}/{card.dod.length})
+                </span>
+                <ul class="criteria-list">
+                  {#each card.dod as item (item.id)}
+                    <li>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={item.checked}
+                          disabled={dodBusy}
+                          onchange={(e) => toggle(item.id, e.currentTarget.checked)}
+                        />
+                        {item.text}
+                      </label>
+                    </li>
+                  {/each}
+                </ul>
+              </section>
             {/if}
             <section class="criteria" aria-label="Acceptance criteria">
               <span class="field-label">

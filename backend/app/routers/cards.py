@@ -41,6 +41,7 @@ from ..authz import (
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
 from ..card_query import sort_order_by
 from ..db import get_db
+from ..dod import unchecked_dod
 from ..models import (
     Board,
     Card,
@@ -71,6 +72,7 @@ from ..schemas import (
     CommentUpdate,
     CriterionMark,
     DependencyCreate,
+    DodCheck,
     LinkCreate,
     NeedsHumanRequest,
     PriorityEnum,
@@ -453,12 +455,20 @@ def _attach_refs(db: Session, cards: Sequence[Card]) -> None:
     if not cards:
         return
     board_ids = {c.board_id for c in cards}
-    keys = dict(
-        db.execute(select(Board.id, Board.key).where(Board.id.in_(board_ids))).all()
-    )
+    boards = {
+        row.id: row
+        for row in db.execute(
+            select(Board.id, Board.key, Board.definition_of_done).where(Board.id.in_(board_ids))
+        )
+    }
     for card in cards:
-        key = keys.get(card.board_id)
-        card.ref = card_ref(key, card.board_seq) if key else None
+        board = boards.get(card.board_id)
+        card.ref = card_ref(board.key, card.board_seq) if board else None
+        checked = set(card.dod_checked or [])
+        card.dod = [
+            {"id": item["id"], "text": item["text"], "checked": item["id"] in checked}
+            for item in (board.definition_of_done if board else None) or []
+        ]
 
 
 def _attach_one(db: Session, card: Card) -> Card:
@@ -501,6 +511,19 @@ def _set_labels(db: Session, card: Card, label_ids: list[int]) -> None:
     db.execute(CardLabel.__table__.delete().where(CardLabel.card_id == card.id))
     for lid in label_ids:
         db.add(CardLabel(card_id=card.id, label_id=lid))
+
+
+def _enforce_definition_of_done(db: Session, card: Card) -> None:
+    missing = unchecked_dod(db, card)
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "dod_unchecked",
+                "message": "this board's Definition of Done is not met: " + "; ".join(missing),
+                "unchecked": missing,
+            },
+        )
 
 
 def _board_default_risk(db: Session, board_id: int) -> str:
@@ -1050,6 +1073,16 @@ def _apply_card_update(db: Session, principal: User, card: Card, data: dict) -> 
         data["priority"] = PriorityEnum(data["priority"]).value
     if data.get("risk") is not None:
         data["risk"] = RiskEnum(data["risk"]).value
+    if "dod_checked" in data:
+        board = db.get(Board, card.board_id)
+        valid = {i["id"] for i in (board.definition_of_done if board else None) or []}
+        unknown = sorted(set(data["dod_checked"]) - valid)
+        if unknown:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"definition-of-done item(s) {unknown} are not on this board",
+            )
+        data["dod_checked"] = sorted(set(data["dod_checked"])) or None
     if "acceptance" in data:
         data["acceptance"] = _normalise_criteria(data["acceptance"], card.acceptance) or None
     # Capture the assignee before the edit so we notify only on the *transition* into
@@ -1200,6 +1233,8 @@ def move_card(
     source_column = card.column
     target_column = payload.column.value
     enforce_move_into(principal, target_column)
+    if target_column == ColumnEnum.done.value and source_column != target_column:
+        _enforce_definition_of_done(db, card)
 
     # The target column's other cards **on the same board**, in order (the moved
     # card excluded). A move only reorders within a board (M3 V7).
@@ -1314,6 +1349,43 @@ def flag_needs_human(
                 else f"{card.ticket_number} needs a human"
             ),
         )
+    db.commit()
+    db.refresh(card)
+    return _attach_one(db, card)
+
+
+@router.post("/{card_id}/dod/{item_id}", response_model=CardRead)
+def check_dod_item(
+    card_id: int,
+    item_id: int,
+    payload: DodCheck,
+    db: Session = Depends(get_db),
+    principal: User = Depends(get_principal),
+) -> Card:
+    """Check or uncheck one of the board's Definition-of-Done items on this card
+    (PAN-269). ``404`` if the board has no such item; WRITE-gated."""
+    card = _get_or_404(db, card_id)
+    authorize_board(db, principal, card.board_id, Access.WRITE)
+    board = db.get(Board, card.board_id)
+    if item_id not in {i["id"] for i in (board.definition_of_done if board else None) or []}:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="definition-of-done item not found"
+        )
+    checked = set(card.dod_checked or [])
+    (checked.add if payload.checked else checked.discard)(item_id)
+    card.dod_checked = sorted(checked) or None  # reassign: JSON mutation is not tracked
+    record_activity(
+        db,
+        principal,
+        board_id=card.board_id,
+        entity_type="card",
+        entity_id=card.id,
+        action="updated",
+        summary=(
+            f"{'checked' if payload.checked else 'unchecked'} definition-of-done item "
+            f"{item_id} on {card.ticket_number}"
+        ),
+    )
     db.commit()
     db.refresh(card)
     return _attach_one(db, card)

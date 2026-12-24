@@ -353,3 +353,20 @@ A verdict is `pass`, `fail` or `needs_po` (a call only the product owner can mak
 **append-only**: a new one never edits an old one, the newest is the card's current verdict (shown by
 `pandan get`), and the history is `GET /api/v1/cards/{id}/verdicts`. `--evidence` takes link ids that are
 already on the card; anything else is a `422`.
+
+## Definition of Done
+
+A board can carry a **Definition of Done**: a checklist every card on it shows, checked off per card.
+
+```bash
+pandan board update ENG --dod "tests pass" --dod "docs updated" --dod-strict
+pandan update ENG-14 --check-dod 1 --check-dod 2     # numbers as `pandan get` lists them
+pandan board update ENG --no-dod-strict              # keep the list, stop enforcing it
+```
+
+`--dod` appends (existing items keep their ids, so cards' checks survive); `--clear-dod` empties it. With
+`--dod-strict`, moving a card into `done` is refused with a `422` (`dod_unchecked`, listing what is
+missing) until every item is checked — in the CLI, the web app, the API and MCP alike. GitHub
+auto-sync respects it too: a merged PR leaves a card whose checklist is incomplete where it is.
+In the web app, edit the list under the board's rename menu; tick items in the card's modal.
+Over MCP, `update_board` takes `definition_of_done` / `dod_strict` and `update_card` takes `dod_checked`.

@@ -69,3 +69,36 @@ test("evidence shows its kind and a verdict can be recorded from the card modal"
   await expect(panel).toContainText("pass");
   await expect(panel).toContainText("looks right");
 });
+
+// PAN-269: a strict Definition of Done lists on the card and gates the move to Done.
+test("a strict Definition of Done is checked from the card modal and gates Done", async ({
+  page,
+}) => {
+  const boardName = await openFreshBoard(page);
+  const title = uniqueTitle("dod");
+  await createCard(page, "Todo", title);
+  const boards = await (await page.request.get("/api/v1/boards")).json();
+  const board = boards.find((b: { name: string }) => b.name === boardName);
+  await page.request.patch(`/api/v1/boards/${board.id}`, {
+    data: { definition_of_done: [{ text: "tests pass" }], dod_strict: true },
+  });
+  const list = await (await page.request.get(`/api/v1/cards?board_id=${board.id}`)).json();
+  const card = (list.cards ?? list).find((c: { title: string }) => c.title === title);
+
+  const refused = await page.request.post(`/api/v1/cards/${card.id}/move`, {
+    data: { column: "done" },
+  });
+  expect(refused.status()).toBe(422);
+
+  await page.reload();
+  await page.getByRole("button", { name: new RegExp(`^Open .*${title}`) }).click();
+  const dod = page.getByRole("region", { name: "Definition of done" });
+  await expect(dod).toContainText("0/1");
+  await dod.getByRole("checkbox", { name: "tests pass" }).check();
+  await expect(dod).toContainText("1/1");
+
+  const ok = await page.request.post(`/api/v1/cards/${card.id}/move`, {
+    data: { column: "done" },
+  });
+  expect(ok.status()).toBe(200);
+});

@@ -341,6 +341,8 @@ class PandanClient:
         key: str | None = None,
         lifecycle: str | None = None,
         default_risk: str | None = None,
+        definition_of_done: list[dict[str, Any]] | None = None,
+        dod_strict: bool | None = None,
         autosync_enabled: bool | None = None,
         autosync_advance_to_done: bool | None = None,
         outbound_webhook_url: str | None = None,
@@ -371,6 +373,9 @@ class PandanClient:
                 "key": key,
                 "lifecycle": lifecycle,
                 "default_risk": default_risk,
+                # REPLACES the board's checklist ([] clears it); echo an item's id to keep it.
+                "definition_of_done": definition_of_done,
+                "dod_strict": dod_strict,
                 "autosync_enabled": autosync_enabled,
                 "autosync_advance_to_done": autosync_advance_to_done,
                 "outbound_webhook_url": outbound_webhook_url,
@@ -741,6 +746,7 @@ class PandanClient:
         priority: str | None = None,
         risk: str | None = None,
         acceptance: list[dict[str, Any]] | None = None,
+        dod_checked: list[int] | None = None,
         due_date: str | None = None,
         label_ids: list[int] | None = None,
         parked: bool | None = None,
@@ -758,6 +764,8 @@ class PandanClient:
                 # REPLACES the whole checklist ([] clears it); echo an item's ``id`` to
                 # keep its mark. To mark a single item use ``mark_criterion``.
                 "acceptance": acceptance,
+                # REPLACES the board's Definition-of-Done item ids checked on the card.
+                "dod_checked": dod_checked,
                 "due_date": due_date,
                 "label_ids": label_ids,
                 # Mark/unmark deliberately parked (M8 V56, KAN-977); unlike the

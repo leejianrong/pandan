@@ -767,6 +767,8 @@ def test_update_board_advertises_every_boardupdate_field():
         "key",
         "lifecycle",
         "default_risk",
+        "definition_of_done",
+        "dod_strict",
         "autosync_enabled",
         "autosync_advance_to_done",
         "outbound_webhook_url",

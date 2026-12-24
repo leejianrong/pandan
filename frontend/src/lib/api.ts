@@ -52,6 +52,7 @@ export interface Card {
   priority: Priority;
   risk?: Risk;
   verdict?: Verdict | null;
+  dod?: CardDodItem[];
   acceptance?: Criterion[];
   acceptance_progress?: AcceptanceProgress | null;
   due_date: string | null;
@@ -290,9 +291,30 @@ export const BOARD_LIFECYCLES = [
 ] as const;
 export type BoardLifecycle = (typeof BOARD_LIFECYCLES)[number];
 
+// A Definition-of-Done item on the board, and as it stands on one card (PAN-269).
+export interface DodItem {
+  id: number;
+  text: string;
+}
+export interface CardDodItem extends DodItem {
+  checked: boolean;
+}
+
+export async function checkDod(cardId: number, itemId: number, checked: boolean): Promise<Card> {
+  const res = await fetch(`${API}/cards/${cardId}/dod/${itemId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ checked }),
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
 export interface Board {
   id: number;
   name: string;
+  definition_of_done?: DodItem[];
+  dod_strict?: boolean;
   lifecycle?: BoardLifecycle;
   // The board's short ref prefix — the `ENG` in a board-local `ENG-14` (M8 V51,
   // KAN-972). Unique per OWNER, not globally, so this alone does not identify a
@@ -324,6 +346,9 @@ export interface BoardCreate {
 
 export interface BoardUpdate {
   name?: string;
+  // Replaces the checklist ([] clears); echo an item's id to keep it (PAN-269).
+  definition_of_done?: { id?: number; text: string }[];
+  dod_strict?: boolean;
   key?: string;
   lifecycle?: BoardLifecycle;
   // Set or clear (null) the board's workspace link. Omitted → unchanged.
