@@ -766,6 +766,7 @@ def test_update_board_advertises_every_boardupdate_field():
         "name",
         "key",
         "lifecycle",
+        "default_risk",
         "autosync_enabled",
         "autosync_advance_to_done",
         "outbound_webhook_url",
@@ -892,3 +893,15 @@ def test_portfolio_and_needs_you_take_fields_and_portfolio_takes_the_thresholds(
     } == set(tools["portfolio"].input_schema["properties"])
     for name in ("portfolio", "needs_you"):
         assert tools[name].input_schema.get("required", []) == []
+
+
+def test_card_tools_carry_risk_and_acceptance_as_arguments_not_new_tools():
+    """PAN-265/266: arguments on the existing card tools (ADR 0019 permits that)."""
+    tools = {t.name: t for t in _tools()}
+    for name in ("create_card", "update_card"):
+        props = tools[name].input_schema["properties"]
+        assert "risk" in props and "acceptance" in props
+        assert tools[name].input_schema["required"] == (
+            ["title"] if name == "create_card" else ["card_id"]
+        )
+    assert "risk" in tools["list_cards"].input_schema["properties"]

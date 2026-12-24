@@ -299,6 +299,8 @@ def _print_error(err: CliError, *, fmt: str | None = None) -> int:
 
 COLUMNS = ("todo", "in_progress", "done")
 PRIORITIES = ("none", "low", "medium", "high", "urgent")
+RISKS = ("low", "normal", "high")
+CRITERION_STATUSES = ("untested", "pass", "fail")
 
 # Fallback color for `label create` when neither the positional nor --color is
 # given (KAN-288). A neutral slate so an unspecified label still renders sensibly;
@@ -911,7 +913,25 @@ def _card_block(card: dict[str, Any], *, limit: int = DEFAULT_MAX_TEXT_CHARS) ->
     decision = card.get("decision")
     if isinstance(decision, dict) and decision.get("question"):
         block = "\n".join((block, _decision_lines(decision)))
+    if card.get("risk") not in (None, "normal"):
+        block = "\n".join((block, f"risk:\t{card['risk']}"))
+    if card.get("acceptance"):
+        block = "\n".join((block, _criteria_lines(card)))
     return block
+
+
+def _criteria_lines(card: dict[str, Any]) -> str:
+    """A card's acceptance checklist (PAN-265): a progress header, then one numbered line
+    per item. The number is what ``pandan criterion CARD N STATUS`` takes."""
+    progress = card.get("acceptance_progress") or {}
+    lines = [
+        f"acceptance ({progress.get('passed', 0)}/{progress.get('total', 0)} passed"
+        + (f", {progress['failed']} failed" if progress.get("failed") else "")
+        + "):"
+    ]
+    for n, item in enumerate(card["acceptance"], start=1):
+        lines.append(f"{n}\t[{item.get('status', 'untested')}]\t{_flatten(str(item['text']))}")
+    return "\n".join(lines)
 
 
 def _decision_lines(decision: dict[str, Any]) -> str:
@@ -1861,6 +1881,7 @@ _HINTS: dict[str, tuple[str, ...]] = {
     "next": ("pandan move <id> in_progress", 'pandan needs-human <id> --note "…"'),
     "needs-human": ("pandan resolve <id>",),
     "resolve": ("pandan move <id> done",),
+    "criterion": ("pandan get <id>",),
     "comment add": ("pandan comment list <id>",),
     "board create": (
         "pandan board use <id>",
@@ -2459,6 +2480,7 @@ def _cmd_list(client: PandanClient, config: Config, args: argparse.Namespace) ->
         epic_id=_resolve_epic_opt(client, args.epic, _active_board(config, args)),
         cycle_id=args.cycle,
         priority=args.priority,
+        **({"risk": args.risk} if args.risk else {}),
         label=args.label,
         due_before=args.due_before,
         overdue=args.overdue or None,
@@ -2491,12 +2513,44 @@ def _cmd_create(client: PandanClient, config: Config, args: argparse.Namespace) 
         due_date=args.due,
         label_ids=args.label or None,
         parked=args.parked or None,
+        # Only sent when asked for, so a plain create is exactly the call it always was.
+        **({"risk": args.risk} if args.risk else {}),
+        **({"acceptance": [{"text": t} for t in args.criterion]} if args.criterion else {}),
     )
 
 
+def _acceptance_edit(
+    client: PandanClient, card_id: int, args: argparse.Namespace
+) -> dict[str, Any]:
+    """The ``acceptance`` kwarg for ``update`` (PAN-265): ``--add-criterion`` appends to the
+    card's existing checklist — echoing each item's id so no mark is lost — and
+    ``--clear-criteria`` empties it. Neither flag → nothing is sent."""
+    if args.clear_criteria:
+        return {"acceptance": []}
+    if not args.add_criterion:
+        return {}
+    current = client.get_card(card_id).get("acceptance") or []
+    kept = [{"id": c["id"], "text": c["text"], "status": c["status"]} for c in current]
+    return {"acceptance": kept + [{"text": t} for t in args.add_criterion]}
+
+
+def _cmd_criterion(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    """``pandan criterion CARD N STATUS`` — mark the Nth (1-based, as ``get`` lists them)
+    acceptance criterion of a card."""
+    card_id = _resolve_card_id(client, args.card_id, _active_board(config, args))
+    items = client.get_card(card_id).get("acceptance") or []
+    if not 1 <= args.number <= len(items):
+        raise CliError(
+            f"the card has {len(items)} criteria; there is no number {args.number}",
+            code="invalid_input",
+        )
+    return client.mark_criterion(card_id, items[args.number - 1]["id"], args.status)
+
+
 def _cmd_update(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    card_id = _resolve_card_id(client, args.card_id, _active_board(config, args))
     return client.update_card(
-        _resolve_card_id(client, args.card_id, _active_board(config, args)),
+        card_id,
         title=args.title,
         description=args.description,
         story_points=args.points,
@@ -2511,6 +2565,8 @@ def _cmd_update(client: PandanClient, config: Config, args: argparse.Namespace) 
         # `x or None` flags above, since collapsing False to None would make
         # --no-parked inoperable.
         parked=args.parked,
+        **({"risk": args.risk} if args.risk else {}),
+        **_acceptance_edit(client, card_id, args),
     )
 
 
@@ -2830,6 +2886,7 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
         "name": args.name,
         "key": args.key,
         "lifecycle": args.lifecycle,
+        "default_risk": args.default_risk,
         "autosync_enabled": args.autosync_enabled,
         "autosync_advance_to_done": args.autosync_advance_to_done,
         "outbound_webhook_url": args.outbound_webhook_url,
@@ -2839,7 +2896,7 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
     }
     if all(value is None for value in fields.values()):
         raise CliError(
-            "nothing to update (pass --name / --key / --lifecycle / --workspace / "
+            "nothing to update (pass --name / --key / --lifecycle / --default-risk / --workspace / "
             "--autosync-enabled|-disabled / "
             "--autosync-advance-to-done|--no-autosync-advance-to-done / "
             "--outbound-webhook-url / --outbound-webhook-secret[-stdin] / "
@@ -3954,6 +4011,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--cycle", type=int, metavar="CYCLE_ID", help="filter by cycle/iteration id"
     )
     p_list.add_argument("--priority", choices=PRIORITIES, help="filter by priority")
+    p_list.add_argument("--risk", choices=RISKS, help="filter by risk tier")
     p_list.add_argument("--label", type=int, metavar="LABEL_ID", help="filter by label id")
     p_list.add_argument(
         "--due-before", dest="due_before", metavar="ISO",
@@ -4036,6 +4094,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="assign to a cycle/iteration by id",
     )
     p_create.add_argument("--priority", choices=PRIORITIES, help="priority (default: none)")
+    p_create.add_argument(
+        "--risk", choices=RISKS, help="risk tier (default: the board's default risk)"
+    )
+    p_create.add_argument(
+        "--criterion", action="append", metavar="TEXT",
+        help="an acceptance criterion (repeatable, kept in order)",
+    )
     p_create.add_argument("--due", metavar="ISO", help="due date (ISO-8601 timestamp)")
     p_create.add_argument(
         "--label", type=int, action="append", metavar="LABEL_ID",
@@ -4067,6 +4132,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="assign to a cycle/iteration by id",
     )
     p_update.add_argument("--priority", choices=PRIORITIES, help="re-rank priority")
+    p_update.add_argument("--risk", choices=RISKS, help="set the risk tier")
+    p_update.add_argument(
+        "--add-criterion", action="append", metavar="TEXT",
+        help="append an acceptance criterion (repeatable; existing marks are kept)",
+    )
+    p_update.add_argument(
+        "--clear-criteria", action="store_true", help="remove every acceptance criterion"
+    )
     p_update.add_argument("--due", metavar="ISO", help="due date (ISO-8601 timestamp)")
     p_update.add_argument(
         "--label", type=int, action="append", metavar="LABEL_ID",
@@ -4167,6 +4240,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_resolve.add_argument("--note", help="a note, posted as a comment")
     p_resolve.set_defaults(func=_cmd_resolve, hints=_HINTS["resolve"])
+
+    p_criterion = sub.add_parser(
+        "criterion",
+        parents=[common],
+        help="mark one of a card's acceptance criteria pass / fail / untested",
+    )
+    p_criterion.add_argument(
+        "card_id", type=_id_or_ticket_arg, metavar="CARD", help="a card id or KAN-<n> ticket"
+    )
+    p_criterion.add_argument(
+        "number", type=int, metavar="N", help="the criterion's number, as `pandan get` lists it"
+    )
+    p_criterion.add_argument("status", choices=CRITERION_STATUSES)
+    p_criterion.set_defaults(func=_cmd_criterion, hints=_HINTS["criterion"])
 
     # --- fleet reporting / metrics (M5 V17, KAN-250) -------------------------
     p_metrics = sub.add_parser(
@@ -4341,6 +4428,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_board_update.add_argument(
         "--lifecycle", choices=BOARD_LIFECYCLES, help="set the project's lifecycle state"
+    )
+    p_board_update.add_argument(
+        "--default-risk", dest="default_risk", choices=RISKS,
+        help="the risk tier a new card on this board starts at",
     )
     p_board_update.add_argument(
         "--workspace",

@@ -76,6 +76,7 @@ from .shaping import shape
 
 Column = Literal["todo", "in_progress", "done"]
 Priority = Literal["none", "low", "medium", "high", "urgent"]
+Risk = Literal["low", "normal", "high"]
 
 # The local name stays ``mcp`` on purpose: ``pandan-cli/tests/test_parity.py``
 # parses ``@mcp.tool(...)`` out of this file as TEXT (it must not import this
@@ -292,6 +293,7 @@ def update_board(
     name: str | None = None,
     key: str | None = None,
     lifecycle: str | None = None,
+    default_risk: Risk | None = None,
     autosync_enabled: bool | None = None,
     autosync_advance_to_done: bool | None = None,
     outbound_webhook_url: str | None = None,
@@ -301,6 +303,7 @@ def update_board(
 ) -> dict[str, Any]:
     """Update a board's settings (only the arguments you pass are changed): ``name``;
     ``lifecycle`` (``active``/``maintenance``/``incubating``/``paused``/``archived``);
+    ``default_risk`` (low/normal/high — the risk a new card here starts at);
     ``key`` (the board-local ref prefix — safe to change, since nothing about a card
     is stored per key and the canonical ``KAN-…`` ticket never moves; 422 if malformed
     or reserved, 409 if another of your boards uses it);
@@ -320,6 +323,7 @@ def update_board(
         name=name,
         key=key,
         lifecycle=lifecycle,
+        default_risk=default_risk,
         autosync_enabled=autosync_enabled,
         autosync_advance_to_done=autosync_advance_to_done,
         outbound_webhook_url=outbound_webhook_url,
@@ -399,6 +403,7 @@ def list_cards(
     cycle_id: int | None = None,
     updated_since: str | None = None,
     priority: Priority | None = None,
+    risk: Risk | None = None,
     label: int | None = None,
     due_before: str | None = None,
     overdue: bool | None = None,
@@ -472,6 +477,7 @@ def list_cards(
         cycle_id=cycle_id,
         updated_since=updated_since,
         priority=priority,
+        risk=risk,
         label=label,
         due_before=due_before,
         overdue=overdue,
@@ -539,6 +545,8 @@ def create_card(
     due_date: str | None = None,
     label_ids: list[int] | None = None,
     parked: bool | None = None,
+    risk: Risk | None = None,
+    acceptance: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Create a story. Only ``title`` is required; it lands at the end of its
     column (default ``todo``). ``board_id`` targets the board (or the session's
@@ -548,7 +556,9 @@ def create_card(
     ``priority`` is one of none/low/medium/high/urgent (default none);
     ``due_date`` is an ISO-8601 timestamp; ``label_ids`` attaches board labels
     (each must belong to the card's board — see create_label/list_labels);
-    ``parked`` creates it already marked deliberately parked (default false).
+    ``parked`` creates it already marked deliberately parked (default false);
+    ``risk`` is low/normal/high (omitted → the board's default); ``acceptance`` is the
+    checklist, a list of ``{"text": ..., "status"?: "untested"|"pass"|"fail"}``.
     """
     return _client_instance().create_card(
         title,
@@ -563,6 +573,8 @@ def create_card(
         due_date=due_date,
         label_ids=label_ids,
         parked=parked,
+        risk=risk,
+        acceptance=acceptance,
     )
 
 
@@ -629,6 +641,8 @@ def update_card(
     due_date: str | None = None,
     label_ids: list[int] | None = None,
     parked: bool | None = None,
+    risk: Risk | None = None,
+    acceptance: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Edit a story's fields (only the arguments you pass are changed). Use
     move_card to change column/position, not this. ``priority`` re-ranks;
@@ -637,8 +651,11 @@ def update_card(
     them to move the card, or clear with a separate call); ``label_ids``
     **replaces** the card's label set (``[]`` clears it — each id must belong to the
     card's board); ``parked`` marks/unmarks it deliberately parked (distinct from
-    the backlog itself, which is derived from having no cycle). Authorized via the
-    card's own board — no ``board_id`` needed.
+    the backlog itself, which is derived from having no cycle); ``risk`` sets the tier
+    (low/normal/high); ``acceptance`` **replaces** the whole checklist (``[]`` clears it):
+    each item is ``{"text": ..., "status"?: "untested"|"pass"|"fail", "id"?}`` — echo an
+    existing item's ``id`` to keep it (and mark it by changing ``status``); an item with no
+    ``id`` is new. Authorized via the card's own board — no ``board_id`` needed.
     """
     return _client_instance().update_card(
         card_id,
@@ -652,6 +669,8 @@ def update_card(
         due_date=due_date,
         label_ids=label_ids,
         parked=parked,
+        risk=risk,
+        acceptance=acceptance,
     )
 
 

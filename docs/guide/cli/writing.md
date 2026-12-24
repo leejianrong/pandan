@@ -190,6 +190,7 @@ pandan board create "Engineering" --key ENG
 pandan board update 5 --name "Pandan Roadmap"
 pandan board update 5 --key PDN
 pandan board update 5 --lifecycle paused
+pandan board update 5 --default-risk high
 pandan board list --lifecycle active --lifecycle maintenance
 pandan board delete 5
 ```
@@ -308,3 +309,28 @@ pandan move ENG-14 done                                   # finish
 
 Next: [output formats](output-formats.md) to control how much comes back, or
 [errors and exit codes](errors-and-exit-codes.md) to handle failure in a script.
+
+
+## Risk and acceptance criteria
+
+A card has a **risk tier** (`low`, `normal` or `high`) that says how much checking it needs, and an
+ordered **acceptance checklist** whose items are each `untested`, `pass` or `fail`.
+
+```bash
+pandan create "Rotate the signing key" --risk high \
+  --criterion "old key still verifies for 24h" --criterion "runbook updated"
+pandan update KAN-12 --risk low
+pandan update KAN-12 --add-criterion "rollback tested"     # appends, keeps existing marks
+pandan update KAN-12 --clear-criteria
+pandan criterion KAN-12 1 pass                              # mark criterion 1
+pandan list --risk high
+```
+
+`pandan get` shows the checklist, numbered; the number is what `pandan criterion` takes. A new card on a
+board starts at that board's **default risk** (`pandan board update 5 --default-risk high`); an explicit
+`--risk` wins. `--criterion` is for `create`; on `update`, `--add-criterion` appends rather than
+replaces, so a reviewer's marks survive.
+
+Through the API, `PATCH /cards/{id}` with `acceptance` **replaces** the whole list (echo an item's `id`
+to keep it), and `POST /cards/{id}/acceptance/{item_id}` marks one item without touching the rest. MCP
+agents use `update_card`'s `acceptance` argument the same way.

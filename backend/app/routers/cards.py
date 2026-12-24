@@ -68,11 +68,13 @@ from ..schemas import (
     CommentCreate,
     CommentRead,
     CommentUpdate,
+    CriterionMark,
     DependencyCreate,
     LinkCreate,
     NeedsHumanRequest,
     PriorityEnum,
     ResolveRequest,
+    RiskEnum,
 )
 from .boards import resolve_board_id
 
@@ -480,6 +482,40 @@ def _set_labels(db: Session, card: Card, label_ids: list[int]) -> None:
         db.add(CardLabel(card_id=card.id, label_id=lid))
 
 
+def _board_default_risk(db: Session, board_id: int) -> str:
+    """The risk a new card on ``board_id`` starts at (PAN-266)."""
+    return db.scalar(select(Board.default_risk).where(Board.id == board_id)) or "normal"
+
+
+def _normalise_criteria(sent: list[dict], existing: list[dict] | None) -> list[dict]:
+    """Turn a client's criteria list into the stored one (PAN-265): ids are kept where the
+    client echoed one that already exists on the card, and assigned (never reused — one past
+    the highest ever seen on the card) otherwise. An unknown echoed id is a ``422`` rather
+    than a silently re-numbered item, so a stale client cannot overwrite someone's mark."""
+    known = {c["id"] for c in existing or []}
+    next_id = max(known, default=0) + 1
+    out, seen = [], set()
+    for item in sent:
+        item_id = item.get("id")
+        if item_id is None:
+            item_id, next_id = next_id, next_id + 1
+        elif item_id not in known or item_id in seen:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"acceptance item {item_id} is not on this card (or repeated)",
+            )
+        seen.add(item_id)
+        status_value = item.get("status") or "untested"
+        out.append(
+            {
+                "id": item_id,
+                "text": item["text"],
+                "status": getattr(status_value, "value", status_value),
+            }
+        )
+    return out
+
+
 def _validate_epic(db: Session, epic_id: int | None, board_id: int) -> None:
     """A story's ``epic_id`` (if set) must reference an existing epic (ADR 0009)
     **on the same board** as the story (M3 V8 — one board owns its epics + stories;
@@ -535,6 +571,7 @@ def list_cards(
     updated_since: datetime | None = None,
     blocked: bool | None = None,
     priority: PriorityEnum | None = None,
+    risk: RiskEnum | None = None,
     label: int | None = None,
     due_before: datetime | None = None,
     overdue: bool | None = None,
@@ -720,6 +757,8 @@ def list_cards(
         query = query.where(predicate if blocked else ~predicate)
     if priority is not None:
         query = query.where(Card.priority == priority.value)
+    if risk is not None:
+        query = query.where(Card.risk == risk.value)
     if label is not None:
         # Cards carrying the given label (M5 V11). A subquery over the join keeps it
         # composing cleanly with the other filters + keyset pagination.
@@ -915,6 +954,12 @@ def _create_card_row(
         epic_id=payload.epic_id,
         cycle_id=payload.cycle_id,
         priority=payload.priority.value,
+        risk=(payload.risk.value if payload.risk else _board_default_risk(db, board_id)),
+        acceptance=(
+            _normalise_criteria([c.model_dump() for c in payload.acceptance], None)
+            if payload.acceptance
+            else None
+        ),
         due_date=payload.due_date,
         parked=payload.parked,
     )
@@ -982,6 +1027,10 @@ def _apply_card_update(db: Session, principal: User, card: Card, data: dict) -> 
     # ``priority`` is an enum on the schema but a varchar column — store its value.
     if data.get("priority") is not None:
         data["priority"] = PriorityEnum(data["priority"]).value
+    if data.get("risk") is not None:
+        data["risk"] = RiskEnum(data["risk"]).value
+    if "acceptance" in data:
+        data["acceptance"] = _normalise_criteria(data["acceptance"], card.acceptance) or None
     # Capture the assignee before the edit so we notify only on the *transition* into
     # a new assignee (V37, KAN-301) — one row per assignment, not per unrelated edit.
     assignee_before = card.assignee
@@ -1244,6 +1293,43 @@ def flag_needs_human(
                 else f"{card.ticket_number} needs a human"
             ),
         )
+    db.commit()
+    db.refresh(card)
+    return _attach_one(db, card)
+
+
+@router.post("/{card_id}/acceptance/{item_id}", response_model=CardRead)
+def mark_acceptance_item(
+    card_id: int,
+    item_id: int,
+    payload: CriterionMark,
+    db: Session = Depends(get_db),
+    principal: User = Depends(get_principal),
+) -> Card:
+    """Mark one acceptance criterion ``pass`` / ``fail`` / ``untested`` (PAN-265).
+
+    The reviewer's move: it touches one item by id, so it cannot race a whole-list
+    ``PATCH`` that is rewriting the others. ``404`` for an unknown card or item;
+    WRITE-gated like any card edit."""
+    card = _get_or_404(db, card_id)
+    authorize_board(db, principal, card.board_id, Access.WRITE)
+    items = [dict(c) for c in card.acceptance or []]
+    target = next((c for c in items if c["id"] == item_id), None)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="acceptance item not found"
+        )
+    target["status"] = payload.status.value
+    card.acceptance = items  # reassign: in-place JSON mutation is not tracked
+    record_activity(
+        db,
+        principal,
+        board_id=card.board_id,
+        entity_type="card",
+        entity_id=card.id,
+        action="updated",
+        summary=f"marked criterion {item_id} {payload.status.value} on {card.ticket_number}",
+    )
     db.commit()
     db.refresh(card)
     return _attach_one(db, card)

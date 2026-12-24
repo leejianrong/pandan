@@ -3596,3 +3596,60 @@ button.primary:disabled {
     gap: 0.5rem;
   }
 }
+
+/* Risk tier + acceptance criteria (PAN-265, PAN-266). */
+.risk-badge,
+.criteria-badge {
+  font-size: 0.72em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, currentColor);
+  white-space: nowrap;
+}
+.risk-badge.risk-high,
+.criteria-badge.failing {
+  color: var(--danger, #b3261e);
+  font-weight: 600;
+}
+.criteria {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+.criteria-list {
+  list-style: decimal inside;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.criteria-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.criteria-list li[data-status="pass"] .criterion-text {
+  color: var(--muted);
+}
+.criteria-list li[data-status="fail"] .criterion-text {
+  color: var(--danger, #b3261e);
+}
+.criterion-marks {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.criterion-marks button.active {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.criterion-add {
+  display: flex;
+  gap: 0.4rem;
+}
+.criterion-add input {
+  flex: 1;
+}

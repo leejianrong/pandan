@@ -340,6 +340,7 @@ class PandanClient:
         name: str | None = None,
         key: str | None = None,
         lifecycle: str | None = None,
+        default_risk: str | None = None,
         autosync_enabled: bool | None = None,
         autosync_advance_to_done: bool | None = None,
         outbound_webhook_url: str | None = None,
@@ -369,6 +370,7 @@ class PandanClient:
                 "name": name,
                 "key": key,
                 "lifecycle": lifecycle,
+                "default_risk": default_risk,
                 "autosync_enabled": autosync_enabled,
                 "autosync_advance_to_done": autosync_advance_to_done,
                 "outbound_webhook_url": outbound_webhook_url,
@@ -548,6 +550,7 @@ class PandanClient:
         cycle_id: int | None = None,
         updated_since: str | None = None,
         priority: str | None = None,
+        risk: str | None = None,
         label: int | None = None,
         due_before: str | None = None,
         overdue: bool | None = None,
@@ -571,6 +574,7 @@ class PandanClient:
                 "cycle_id": cycle_id,
                 "updated_since": updated_since,
                 "priority": priority,
+                "risk": risk,
                 "label": label,
                 "due_before": due_before,
                 "overdue": overdue,
@@ -625,6 +629,8 @@ class PandanClient:
         epic_id: int | None = None,
         cycle_id: int | None = None,
         priority: str | None = None,
+        risk: str | None = None,
+        acceptance: list[dict[str, Any]] | None = None,
         due_date: str | None = None,
         label_ids: list[int] | None = None,
         parked: bool | None = None,
@@ -640,6 +646,10 @@ class PandanClient:
                 "epic_id": epic_id,
                 "cycle_id": cycle_id,
                 "priority": priority,
+                # PAN-266 / PAN-265: risk tier (omitted → the board's default) and the
+                # acceptance checklist, a list of {"text", "status"?} objects.
+                "risk": risk,
+                "acceptance": acceptance,
                 "due_date": due_date,
                 "label_ids": label_ids,
                 # Deliberately-parked flag (M8 V56, KAN-977); omitted → server default false.
@@ -729,6 +739,8 @@ class PandanClient:
         epic_id: int | None = None,
         cycle_id: int | None = None,
         priority: str | None = None,
+        risk: str | None = None,
+        acceptance: list[dict[str, Any]] | None = None,
         due_date: str | None = None,
         label_ids: list[int] | None = None,
         parked: bool | None = None,
@@ -742,6 +754,10 @@ class PandanClient:
                 "epic_id": epic_id,
                 "cycle_id": cycle_id,
                 "priority": priority,
+                "risk": risk,
+                # REPLACES the whole checklist ([] clears it); echo an item's ``id`` to
+                # keep its mark. To mark a single item use ``mark_criterion``.
+                "acceptance": acceptance,
                 "due_date": due_date,
                 "label_ids": label_ids,
                 # Mark/unmark deliberately parked (M8 V56, KAN-977); unlike the
@@ -751,6 +767,13 @@ class PandanClient:
             }
         )
         return self._request("PATCH", f"/cards/{card_id}", json=payload).json()
+
+    def mark_criterion(self, card_id: int, item_id: int, status: str) -> dict[str, Any]:
+        """Mark one acceptance criterion ``pass``/``fail``/``untested`` (PAN-265) without
+        rewriting the rest of the checklist."""
+        return self._request(
+            "POST", f"/cards/{card_id}/acceptance/{item_id}", json={"status": status}
+        ).json()
 
     def move_card(
         self, card_id: int, column: str, *, position: int | None = None

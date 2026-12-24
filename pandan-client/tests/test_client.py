@@ -1567,3 +1567,26 @@ def test_needs_you_reads_the_cross_board_list_and_wraps_it():
     out = make_client(handler).needs_you()
     assert (seen["method"], seen["path"]) == ("GET", "/api/v1/needs-you")
     assert out == {"needs_you": [{"card_id": 7}]}
+
+
+def test_card_risk_and_acceptance_travel_on_create_and_update():
+    handler, seen = capture(httpx.Response(201, json={"id": 1}))
+    make_client(handler).create_card(
+        "t", board_id=5, risk="high", acceptance=[{"text": "works"}]
+    )
+    import json
+
+    body = json.loads(seen["content"])
+    assert body["risk"] == "high" and body["acceptance"] == [{"text": "works"}]
+    handler, seen = capture(httpx.Response(200, json={"id": 1}))
+    make_client(handler).update_card(1, acceptance=[])
+    assert json.loads(seen["content"]) == {"acceptance": []}  # [] is sent, not dropped
+
+
+def test_mark_criterion_posts_the_status_to_the_item():
+    import json
+
+    handler, seen = capture(httpx.Response(200, json={"id": 1}))
+    make_client(handler).mark_criterion(1, 4, "pass")
+    assert (seen["method"], seen["path"]) == ("POST", "/api/v1/cards/1/acceptance/4")
+    assert json.loads(seen["content"]) == {"status": "pass"}

@@ -127,6 +127,9 @@ class FakeClient:
     def needs_you(self):
         return self._call("needs_you")
 
+    def mark_criterion(self, card_id, item_id, status):
+        return self._call("mark_criterion", card_id=card_id, item_id=item_id, status=status)
+
     def create_board(self, name, **kw):
         return self._call("create_board", name=name, **kw)
 
@@ -2176,6 +2179,7 @@ def test_board_update_sends_only_the_flags_passed(monkeypatch, env):
             "name": "Pandan Roadmap",
             "key": None,
             "lifecycle": None,
+            "default_risk": None,
             "autosync_enabled": None,
             "autosync_advance_to_done": None,
             "outbound_webhook_url": None,
@@ -2201,6 +2205,7 @@ def test_board_update_carries_the_whole_outbound_webhook_trio(monkeypatch, env):
             "name": None,
             "key": None,
             "lifecycle": None,
+            "default_risk": None,
             "autosync_enabled": None,
             "autosync_advance_to_done": None,
             "outbound_webhook_url": "https://hooks.example/pandan",
@@ -2279,6 +2284,7 @@ def test_board_update_autosync_does_not_disturb_the_webhook_trio(monkeypatch, en
             "name": None,
             "key": None,
             "lifecycle": None,
+            "default_risk": None,
             "autosync_enabled": True,
             "autosync_advance_to_done": True,
             "outbound_webhook_url": None,
@@ -2302,6 +2308,7 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "--key", "PDN",
         "--workspace", "9",
         "--lifecycle", "paused",
+        "--default-risk", "high",
         "--autosync-enabled",
         "--autosync-advance-to-done",
         "--outbound-webhook-url", "https://hooks.example/pandan",
@@ -2314,6 +2321,7 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "name",
         "key",
         "lifecycle",
+        "default_risk",
         "autosync_enabled",
         "autosync_advance_to_done",
         "outbound_webhook_url",
@@ -5852,3 +5860,67 @@ def test_needs_you_line_leads_with_the_ask(monkeypatch, env, capsys):
     out = capsys.readouterr().out
     assert "PAN-7\tPandan\toverdue 2h\tShip it?" in out
     assert "KAN-10\tKaya\t4d\tplain flag" in out
+
+
+# --- risk + acceptance criteria (PAN-265, PAN-266) --------------------------
+
+CARD_WITH_CRITERIA = {
+    "id": 7, "ticket_number": "KAN-7", "title": "t", "column": "todo", "risk": "high",
+    "acceptance": [
+        {"id": 3, "text": "works", "status": "pass"},
+        {"id": 9, "text": "documented", "status": "fail"},
+    ],
+    "acceptance_progress": {"total": 2, "passed": 1, "failed": 1},
+}
+
+
+def test_create_sends_risk_and_criteria_only_when_given(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run(["create", "t", "--board", "5"]) == 0
+    assert "risk" not in fake.calls[0][1] and "acceptance" not in fake.calls[0][1]
+    fake = patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run([
+        "create", "t", "--board", "5", "--risk", "high",
+        "--criterion", "works", "--criterion", "documented",
+    ]) == 0
+    sent = fake.calls[0][1]
+    assert sent["risk"] == "high"
+    assert sent["acceptance"] == [{"text": "works"}, {"text": "documented"}]
+
+
+def test_get_shows_risk_and_a_numbered_checklist(monkeypatch, env, capsys):
+    patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run(["get", "7"]) == 0
+    out = capsys.readouterr().out
+    assert "risk:\thigh" in out
+    assert "acceptance (1/2 passed, 1 failed):" in out
+    assert "1\t[pass]\tworks" in out and "2\t[fail]\tdocumented" in out
+
+
+def test_add_criterion_keeps_existing_ids_and_marks(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run(["update", "7", "--add-criterion", "new one"]) == 0
+    sent = next(kw for name, kw in fake.calls if name == "update_card")
+    assert sent["acceptance"] == [
+        {"id": 3, "text": "works", "status": "pass"},
+        {"id": 9, "text": "documented", "status": "fail"},
+        {"text": "new one"},
+    ]
+
+
+def test_clear_criteria_sends_an_empty_list(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run(["update", "7", "--clear-criteria"]) == 0
+    assert next(kw for name, kw in fake.calls if name == "update_card")["acceptance"] == []
+
+
+def test_criterion_marks_the_nth_item_by_its_id(monkeypatch, env):
+    fake = patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run(["criterion", "7", "2", "pass"]) == 0
+    assert ("mark_criterion", {"card_id": 7, "item_id": 9, "status": "pass"}) in fake.calls
+
+
+def test_criterion_rejects_a_number_the_card_does_not_have(monkeypatch, env, capsys):
+    patch_client(monkeypatch, FakeClient(result=CARD_WITH_CRITERIA))
+    assert cli.run(["criterion", "7", "5", "pass"]) == cli.EXIT_ERROR
+    assert "no number 5" in capsys.readouterr().out

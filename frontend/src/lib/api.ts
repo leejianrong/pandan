@@ -12,6 +12,21 @@ export type Column = "todo" | "in_progress" | "done";
 // three-places rule. "none" is the default (an unranked card).
 export type Priority = "none" | "low" | "medium" | "high" | "urgent";
 
+// Risk tier (PAN-266) and acceptance criteria (PAN-265).
+export const RISKS = ["low", "normal", "high"] as const;
+export type Risk = (typeof RISKS)[number];
+export type CriterionStatus = "untested" | "pass" | "fail";
+export interface Criterion {
+  id: number;
+  text: string;
+  status: CriterionStatus;
+}
+export interface AcceptanceProgress {
+  total: number;
+  passed: number;
+  failed: number;
+}
+
 export interface Card {
   id: number;
   ticket_number: string;
@@ -35,6 +50,9 @@ export interface Card {
   // Card fields (M5 V11, KAN-244): priority, optional due date (ISO string or
   // null), and the board-scoped labels attached to this card.
   priority: Priority;
+  risk?: Risk;
+  acceptance?: Criterion[];
+  acceptance_progress?: AcceptanceProgress | null;
   due_date: string | null;
   labels: Label[];
   // Needs-human handoff (M5 V13, KAN-246): `needs_human` is true when an agent
@@ -157,6 +175,8 @@ export interface CardCreate {
   // M5 V11: priority (default "none"), optional due date, and the label ids to
   // attach (each must belong to the card's board).
   priority?: Priority;
+  risk?: Risk;
+  acceptance?: { text: string; status?: CriterionStatus }[];
   due_date?: string | null;
   label_ids?: number[];
   // Deliberately-parked flag (M8 V56, KAN-977); defaults false server-side.
@@ -173,6 +193,9 @@ export interface CardUpdate {
   assignee?: string | null;
   epic_id?: number | null;
   priority?: Priority;
+  risk?: Risk;
+  // Replaces the whole checklist; echo an item's id to keep it.
+  acceptance?: { id?: number; text: string; status?: CriterionStatus }[];
   due_date?: string | null;
   label_ids?: number[];
   // No "clear to null" meaning for a NOT NULL boolean — omit to leave unchanged.
@@ -545,6 +568,21 @@ export async function resolveCard(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
+// Mark one acceptance criterion without rewriting the others (PAN-265).
+export async function markCriterion(
+  cardId: number,
+  itemId: number,
+  status: CriterionStatus,
+): Promise<Card> {
+  const res = await fetch(`${API}/cards/${cardId}/acceptance/${itemId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
   });
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
   return res.json();

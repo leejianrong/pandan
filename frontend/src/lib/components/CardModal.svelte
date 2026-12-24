@@ -10,6 +10,9 @@
     type Column,
     type Comment,
     type Priority,
+    type Risk,
+    type CriterionStatus,
+    RISKS,
   } from "../api";
   import {
     addBlocker,
@@ -26,6 +29,8 @@
     removeCard,
     removeCardLink,
     resolveHandoff,
+    markAcceptance,
+    addAcceptance,
   } from "../board.svelte";
   import { session } from "../session.svelte";
   import { displayRef } from "../tickets";
@@ -43,6 +48,30 @@
       await resolveHandoff(card.id, answer ? { answer } : {});
     } finally {
       handoffBusy = false;
+    }
+  }
+
+  // --- Acceptance criteria (PAN-265): marks apply immediately, like a move ----
+  let criteriaBusy = $state(false);
+  let newCriterion = $state("");
+  async function mark(itemId: number, status: CriterionStatus) {
+    if (criteriaBusy || !card) return;
+    criteriaBusy = true;
+    try {
+      await markAcceptance(card.id, itemId, status);
+    } finally {
+      criteriaBusy = false;
+    }
+  }
+  async function addCriterion() {
+    const text = newCriterion.trim();
+    if (!text || criteriaBusy || !card) return;
+    criteriaBusy = true;
+    try {
+      await addAcceptance(card, text);
+      newCriterion = "";
+    } finally {
+      criteriaBusy = false;
     }
   }
 
@@ -120,6 +149,7 @@
     pts: card?.story_points != null ? String(card.story_points) : "",
     epic: card?.epic_id != null ? String(card.epic_id) : "",
     priority: (card?.priority ?? "none") as Priority,
+    risk: (card?.risk ?? "normal") as Risk,
     due: toDateInput(card?.due_date),
     labels: (card?.labels ?? []).map((l) => l.id).sort((a, b) => a - b),
   }));
@@ -130,6 +160,8 @@
   let storyPoints = $state<string>(initial.pts);
   let epicId = $state<string>(initial.epic);
   let priority = $state<Priority>(initial.priority);
+  let risk = $state<Risk>(initial.risk);
+  const riskOptions = RISKS.map((r) => ({ value: r, label: r }));
   let dueDate = $state<string>(initial.due);
   let labelIds = $state<number[]>([...initial.labels]);
   let submitting = $state(false);
@@ -352,6 +384,7 @@
       storyPoints !== initial.pts ||
       epicId !== initial.epic ||
       priority !== initial.priority ||
+      risk !== initial.risk ||
       dueDate !== initial.due ||
       labelsDirty,
   );
@@ -370,6 +403,7 @@
         story_points: storyPoints ? Number(storyPoints) : null,
         epic_id: epicId ? Number(epicId) : null,
         priority,
+        risk,
         due_date: dueDate ? new Date(dueDate).toISOString() : null,
         label_ids: labelIds,
       });
@@ -475,6 +509,53 @@
                 {#if card.decision.answered_by}({card.decision.answered_by}){/if}
               </p>
             {/if}
+            <section class="criteria" aria-label="Acceptance criteria">
+              <span class="field-label">
+                Acceptance criteria
+                {#if card.acceptance_progress}
+                  ({card.acceptance_progress.passed}/{card.acceptance_progress.total} passed)
+                {/if}
+              </span>
+              <ol class="criteria-list">
+                {#each card.acceptance ?? [] as item (item.id)}
+                  <li data-status={item.status}>
+                    <span class="criterion-text">{item.text}</span>
+                    <span class="criterion-marks" role="group" aria-label="Mark: {item.text}">
+                      {#each ["pass", "fail", "untested"] as const as s (s)}
+                        <button
+                          type="button"
+                          class:active={item.status === s}
+                          aria-pressed={item.status === s}
+                          disabled={criteriaBusy}
+                          onclick={() => mark(item.id, s)}>{s}</button
+                        >
+                      {/each}
+                    </span>
+                  </li>
+                {/each}
+              </ol>
+              <!-- Not a <form>: the whole card modal is one (Save changes), and Enter here
+                   must add a criterion, not save the card. -->
+              <div class="criterion-add">
+                <input
+                  type="text"
+                  bind:value={newCriterion}
+                  placeholder="Add a criterion"
+                  aria-label="New criterion"
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addCriterion();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={criteriaBusy || !newCriterion.trim()}
+                  onclick={addCriterion}>Add</button
+                >
+              </div>
+            </section>
             <div class="desc-head">
               <span class="field-label">Description</span>
               <div class="desc-toggle" role="group" aria-label="Description mode">
@@ -595,6 +676,16 @@
                 options={priorityOptions}
                 onValueChange={(v) => (priority = v as Priority)}
                 aria-label="Priority"
+              />
+            </div>
+
+            <div class="rail-field">
+              <span class="field-label">Risk</span>
+              <Select
+                value={risk}
+                options={riskOptions}
+                onValueChange={(v) => (risk = v as Risk)}
+                aria-label="Risk"
               />
             </div>
 

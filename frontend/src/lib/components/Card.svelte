@@ -139,6 +139,18 @@
           {priorityMeta.label}
         </span>
       {/if}
+      {#if card.risk && card.risk !== "normal"}
+        <span class="risk-badge risk-{card.risk}" title="Risk: {card.risk}">{card.risk} risk</span>
+      {/if}
+      {#if card.acceptance_progress}
+        <span
+          class="criteria-badge"
+          title="Acceptance criteria passed"
+          class:failing={card.acceptance_progress.failed > 0}
+        >
+          ✓ {card.acceptance_progress.passed}/{card.acceptance_progress.total}
+        </span>
+      {/if}
       {#if card.blocked}
         <span class="blocked-badge" title="Blocked by an unfinished card">
           <Ban size={11} aria-hidden="true" />
