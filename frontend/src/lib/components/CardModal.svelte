@@ -865,6 +865,7 @@
                         {l.label}
                       </a>
                       {#if l.kind && l.kind !== "link"}<span class="evidence-kind">{l.kind}</span>{/if}
+                      {#if l.state}<span class="pr-state" data-state={l.state}>{l.state}</span>{/if}
                       <button
                         type="button"
                         class="icon-btn danger"

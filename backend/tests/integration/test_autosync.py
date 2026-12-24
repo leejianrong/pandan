@@ -365,3 +365,72 @@ def test_the_canonical_form_still_wins_over_a_board_local_one(owner):
     assert _send(owner, "pull_request", payload).status_code == 200
     assert owner.get(f"{CARDS}/{second['id']}").json()["links"][0]["url"] == url
     assert owner.get(f"{CARDS}/{first['id']}").json()["links"] == []
+
+
+# --- PR attached by hand (PAN-241) and PR state (PAN-242) ---------------------
+
+
+def _unnamed_pr(url: str, action: str, merged: bool = False) -> dict:
+    return {
+        "action": action,
+        "pull_request": {
+            "head": {"ref": "some-branch"},
+            "title": "tidy things up",  # names no ref
+            "html_url": url,
+            "merged": merged,
+        },
+    }
+
+
+def test_a_pr_attached_by_hand_is_tracked_without_naming_its_ref(owner):
+    board_id = _default_board_id(owner)
+    _enable_autosync(owner, board_id, advance=True)
+    card = _make_card(owner)
+    url = "https://github.com/acme/repo/pull/41"
+    owner.post(f"{CARDS}/{card['id']}/links", json={"label": "PR", "url": url, "kind": "pr"})
+
+    _send(owner, "pull_request", _unnamed_pr(url, "closed", merged=True))
+
+    got = owner.get(f"{CARDS}/{card['id']}").json()
+    assert got["column"] == "done"
+    assert [link["state"] for link in got["links"]] == ["merged"]
+
+
+def test_an_unknown_unnamed_pr_changes_nothing(owner):
+    board_id = _default_board_id(owner)
+    _enable_autosync(owner, board_id, advance=True)
+    card = _make_card(owner)
+    url = "https://github.com/acme/repo/pull/42"
+    _send(owner, "pull_request", _unnamed_pr(url, "closed", True))
+    assert owner.get(f"{CARDS}/{card['id']}").json()["column"] == "todo"
+
+
+def test_by_hand_link_respects_the_autosync_gate(owner):
+    card = _make_card(owner)  # autosync left off
+    url = "https://github.com/acme/repo/pull/43"
+    owner.post(f"{CARDS}/{card['id']}/links", json={"label": "PR", "url": url, "kind": "pr"})
+    _send(owner, "pull_request", _unnamed_pr(url, "closed", merged=True))
+    got = owner.get(f"{CARDS}/{card['id']}").json()
+    assert got["column"] == "todo" and got["links"][0]["state"] is None
+
+
+def test_pr_link_state_follows_open_closed_reopened_merged(owner):
+    _enable_autosync(owner, _default_board_id(owner))
+    card = _make_card(owner)
+    url = "https://github.com/acme/repo/pull/44"
+    t = card["ticket_number"]
+
+    def state():
+        return owner.get(f"{CARDS}/{card['id']}").json()["links"][0]["state"]
+
+    _send(owner, "pull_request", _pr_opened(t, url))
+    assert state() == "open"
+    _send(owner, "pull_request", {**_pr_opened(t, url), "action": "closed"})
+    assert state() == "closed"
+    _send(owner, "pull_request", _pr_opened(t, url, action="reopened"))
+    assert state() == "open"
+    merged = _pr_opened(t, url)
+    merged["action"] = "closed"
+    merged["pull_request"]["merged"] = True
+    _send(owner, "pull_request", merged)
+    assert state() == "merged"

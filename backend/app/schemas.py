@@ -477,6 +477,8 @@ class LinkRead(BaseModel):
     kind: LinkKind = LinkKind.link
     added_by: str | None = None
     added_by_agent_label: str | None = None
+    # A PR link's last known state from auto-sync: open | merged | closed (PAN-242).
+    state: str | None = None
     created_at: datetime
 
 
