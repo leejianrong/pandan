@@ -37,9 +37,11 @@ def test_limits_and_required_categories(logged_in_client):
         assert logged_in_client.post(
             _url(board), json={"name": f"Extra {i}", "category": "active"}
         ).status_code == 201
-    assert logged_in_client.post(_url(board), json={"name": "Over", "category": "active"}).status_code == 422
+    over = logged_in_client.post(_url(board), json={"name": "Over", "category": "active"})
+    assert over.status_code == 422
     # Cannot recategorise the only done column away, nor delete it.
-    assert logged_in_client.patch(_url(board, "/done"), json={"category": "active"}).status_code == 422
+    r = logged_in_client.patch(_url(board, "/done"), json={"category": "active"})
+    assert r.status_code == 422
     assert logged_in_client.delete(_url(board, "/done")).status_code == 422
 
 
@@ -51,7 +53,9 @@ def test_rename_keeps_the_key_and_reorder_works(logged_in_client):
     assert r.status_code == 200 and r.json()["key"] == "in_progress" and r.json()["wip_limit"] == 3
     keys = [c["key"] for c in logged_in_client.get(_url(board)).json()]
     assert keys == ["in_progress", "todo", "done"]
-    r = logged_in_client.patch(_url(board, "/in_progress"), json={"wip_limit": None, "color": "sky"})
+    r = logged_in_client.patch(
+        _url(board, "/in_progress"), json={"wip_limit": None, "color": "sky"}
+    )
     assert r.json()["wip_limit"] is None and r.json()["color"] == "sky"
     assert logged_in_client.patch(_url(board, "/todo"), json={"name": None}).status_code == 422
     assert logged_in_client.patch(_url(board, "/nope"), json={"name": "x"}).status_code == 404

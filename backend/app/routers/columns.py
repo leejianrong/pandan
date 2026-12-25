@@ -1,6 +1,6 @@
 """Board column endpoints (ADR 0029, PAN-251; owner/member-gated).
 
-- GET    /boards/{id}/columns               — live columns in order (``?archived=true`` adds archived)
+- GET    /boards/{id}/columns               — live columns in order (``?archived=true`` adds more)
 - POST   /boards/{id}/columns               — add a column (owner)
 - PUT    /boards/{id}/columns               — replace the whole ordered set (owner)
 - PATCH  /boards/{id}/columns/{key}         — rename, recategorise, recolour, WIP, move (owner)
@@ -85,7 +85,9 @@ def list_columns(
 
 
 @router.post(
-    "/boards/{board_id}/columns", response_model=BoardColumnRead, status_code=status.HTTP_201_CREATED
+    "/boards/{board_id}/columns",
+    response_model=BoardColumnRead,
+    status_code=status.HTTP_201_CREATED,
 )
 def create_column(
     board_id: int,
@@ -156,7 +158,8 @@ def replace_columns(
             taken.add(column.key)
             db.add(column)
         column.name, column.category = item.name, item.category.value
-        column.color, column.wip_limit, column.wip_strict = item.color, item.wip_limit, item.wip_strict
+        column.color, column.wip_limit = item.color, item.wip_limit
+        column.wip_strict = item.wip_strict
         ordered.append(column)
     for column in dropped:
         column.archived_at = now()
