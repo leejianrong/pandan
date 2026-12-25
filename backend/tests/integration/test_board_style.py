@@ -16,15 +16,15 @@ def test_style_round_trips_on_create_and_update(logged_in_client):
     assert (board["logo"], board["background"]) == ("🧪", "sky")
     r = logged_in_client.patch(
         f"{BOARDS}/{board['id']}",
-        json={"logo": "https://example.com/l.png", "background": "magenta"},
+        json={"logo": "https://example.com/l.png", "background": "fuchsia"},
     )
     assert r.status_code == 200, r.text
     assert r.json()["logo"] == "https://example.com/l.png"
     # Omitting a field leaves it alone; an explicit null clears it.
     r = logged_in_client.patch(f"{BOARDS}/{board['id']}", json={"name": "Renamed"})
-    assert r.json()["background"] == "magenta"
+    assert r.json()["background"] == "fuchsia"
     r = logged_in_client.patch(f"{BOARDS}/{board['id']}", json={"logo": None})
-    assert r.json()["logo"] is None and r.json()["background"] == "magenta"
+    assert r.json()["logo"] is None and r.json()["background"] == "fuchsia"
 
 
 def test_a_multi_codepoint_emoji_is_one_logo(logged_in_client):
