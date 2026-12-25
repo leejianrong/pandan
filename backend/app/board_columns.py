@@ -1,9 +1,15 @@
 """Per-board columns (ADR 0029). PAN-250 stores them; later slices read and edit them."""
 from __future__ import annotations
 
+import re
+from datetime import datetime, timezone
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import DEFAULT_COLUMNS, BoardColumn
+from .models import DEFAULT_COLUMNS, BoardColumn, Card
+from .schemas import MAX_BOARD_COLUMNS, MIN_BOARD_COLUMNS
 
 
 def seed_default_columns(db: Session, board_id: int) -> None:
@@ -14,3 +20,59 @@ def seed_default_columns(db: Session, board_id: int) -> None:
                 board_id=board_id, key=key, name=name, category=category, position=position
             )
         )
+
+
+def _422(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def live_columns(db: Session, board_id: int) -> list[BoardColumn]:
+    return list(
+        db.scalars(
+            select(BoardColumn)
+            .where(BoardColumn.board_id == board_id, BoardColumn.archived_at.is_(None))
+            .order_by(BoardColumn.position, BoardColumn.id)
+        ).all()
+    )
+
+
+def all_keys(db: Session, board_id: int) -> set[str]:
+    return set(db.scalars(select(BoardColumn.key).where(BoardColumn.board_id == board_id)).all())
+
+
+def make_key(name: str, taken: set[str]) -> str:
+    """A key from a name: lowercase letters, digits, underscores. Never reuses a taken one."""
+    base = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:28] or "column"
+    if not base[0].isalpha():
+        base = "c_" + base
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}_{n}", n + 1
+    return key
+
+
+def check_column_set(columns: list[tuple[str, str]]) -> None:
+    """``columns`` is the live set as ``(name, category)``: 2 to 12, one todo, one done,
+    names unique ignoring case (ADR 0029 §5)."""
+    if not MIN_BOARD_COLUMNS <= len(columns) <= MAX_BOARD_COLUMNS:
+        raise _422(f"a board needs {MIN_BOARD_COLUMNS} to {MAX_BOARD_COLUMNS} columns")
+    categories = {category for _, category in columns}
+    for needed in ("todo", "done"):
+        if needed not in categories:
+            raise _422(f"a board needs at least one column in the '{needed}' category")
+    names = [name.lower() for name, _ in columns]
+    if len(set(names)) != len(names):
+        raise _422("column names must be unique on a board")
+
+
+def card_counts(db: Session, board_id: int) -> dict[str, int]:
+    rows = db.execute(
+        select(Card.column, func.count())
+        .where(Card.board_id == board_id, Card.deleted_at.is_(None))
+        .group_by(Card.column)
+    ).all()
+    return {column: count for column, count in rows}
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)

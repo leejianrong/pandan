@@ -29,6 +29,7 @@ from .ratelimit import install_rate_limiting
 from .routers import (
     boards,
     cards,
+    columns,
     cycles,
     device_auth,
     epics,
@@ -207,6 +208,7 @@ app.include_router(labels.router, prefix="/api/v1")  # M5 V11 (KAN-244): card la
 app.include_router(views.router, prefix="/api/v1")  # M5 V14 (KAN-247): saved views
 app.include_router(templates.router, prefix="/api/v1")  # M5 V19 (KAN-252): card templates
 app.include_router(cycles.router, prefix="/api/v1")  # V33 (KAN-297): cycles / iterations
+app.include_router(columns.router, prefix="/api/v1")  # ADR 0029 (PAN-251): board columns
 app.include_router(
     planning_intervals.router, prefix="/api/v1"
 )  # M8 V57 (KAN-978): planning intervals

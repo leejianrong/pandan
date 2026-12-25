@@ -40,8 +40,9 @@ already flags (`blocked`, `needs_human`) and should stay flags. The rest are rea
 6. **Deleting a column is an archive.** `archived_at` is set, the column disappears from the board and
    from pickers, and its key stays resolvable so old transitions still map to a category. A delete of a
    non-empty column requires `move_to` (the key of another live column); every card moves there in one
-   transaction as a normal move (so WIP limits, DoD and approval apply as usual), and the response
-   states how many moved. Deleting the last `todo` or last `done` column is a `422`.
+   transaction and each move is recorded as a transition. It is an administrative move, so WIP
+   limits, the DoD gate and approval rules do not run (decided while building PAN-251: a delete
+   must not be refused halfway by a per-card rule). The response states how many moved. Deleting the last `todo` or last `done` column is a `422`.
 7. **WIP limits.** A column may carry `wip_limit`. Exceeding it is reported in the move response
    (`wip: {column, limit, count}` and a header) and blocks the move with `409` only when `wip_strict` is
    set. Counts exclude trashed cards.
