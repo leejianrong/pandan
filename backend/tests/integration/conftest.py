@@ -104,6 +104,15 @@ def _reset_tables():
         conn.execute(
             text("INSERT INTO board (name, key) VALUES ('Default Board', 'DEF')")
         )
+        # ...and its columns, as the board-columns migration (ADR 0029) seeds them.
+        conn.execute(
+            text(
+                "INSERT INTO board_column (board_id, key, name, category, position) VALUES "
+                "(1, 'todo', 'Todo', 'todo', 0), "
+                "(1, 'in_progress', 'In Progress', 'active', 1), "
+                "(1, 'done', 'Done', 'done', 2)"
+            )
+        )
     yield
 
 

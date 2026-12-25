@@ -423,6 +423,49 @@ class Epic(Base):
     )
 
 
+COLUMN_CATEGORIES = ("todo", "active", "done")
+# What every board starts with, and what the migration seeded for existing boards (ADR 0029).
+DEFAULT_COLUMNS = (
+    ("todo", "Todo", "todo"),
+    ("in_progress", "In Progress", "active"),
+    ("done", "Done", "done"),
+)
+
+
+class BoardColumn(Base):
+    """One column of one board (ADR 0029, PAN-250).
+
+    ``key`` is what ``card.column`` stores: immutable, never reused on its board, so history
+    survives a rename or an archive. ``category`` (todo / active / done) is what logic reads;
+    names mean nothing to it. ``archived_at`` is the delete: the key stays resolvable.
+    """
+
+    __tablename__ = "board_column"
+    __table_args__ = (
+        UniqueConstraint("board_id", "key", name="uq_board_column_key"),
+        CheckConstraint(
+            "category IN ('todo', 'active', 'done')", name="ck_board_column_category"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    board_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("board.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    category: Mapped[str] = mapped_column(String(16), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    color: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    wip_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wip_strict: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class Cycle(Base):
     """A board-scoped, time-boxed iteration a story can belong to (V33, KAN-297).
 
@@ -705,10 +748,8 @@ class CardLabel(Base):
 class Card(Base):
     __tablename__ = "card"
     __table_args__ = (
-        CheckConstraint(
-            "\"column\" IN ('todo', 'in_progress', 'done')",
-            name="ck_card_column",
-        ),
+        # ``card.column`` holds a ``board_column.key`` (ADR 0029). The old three-value CHECK
+        # was dropped by the board-columns migration; the application validates it.
         # Priority (M5 V11) — varchar + CHECK, the ``column`` pattern (ADR 0008).
         CheckConstraint(
             "priority IN ('none', 'low', 'medium', 'high', 'urgent')",
