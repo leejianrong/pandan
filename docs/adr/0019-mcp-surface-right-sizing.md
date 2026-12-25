@@ -894,3 +894,28 @@ argument on the existing `add_link` (`kind`), not a tool.
 | **delta** | **+1** | **+332** | **+510** |
 
 Both freeze pins and the parity map (`add_verdict` → `verdict`) moved in the same PR.
+
+## Amendment: the `list_columns` and `set_columns` tools (2026-12-25, PAN-253)
+
+Two tools, 63 → 65, with the matching CLI verbs (`pandan column list|create|update|move|delete`) in the
+same PR. Board columns are per board now ([ADR 0029](0029-per-board-columns.md)), so an agent has to be able
+to read them (a card's `column` is a column *key*, and `move_card` takes any key) and to shape them.
+
+**Why two, not five.** The board CRUD group would suggest `list`/`create`/`update`/`move`/`delete`. Instead
+the write is one `set_columns` that **replaces the whole ordered set** (an item with a `key` edits that
+column, one without is new, one left out is archived and refused while it holds cards), the same shape
+`definition_of_done` already has on `update_board`. An edit, a reorder and a removal are all that one call;
+the per-column verbs stay CLI-only and are recorded as reason-2 entries in `test_parity.py`.
+
+**Measurement**, `mcp/scripts/measure_tool_schema_tokens.py`, tools-as-shipped row, before and after on the
+same commit:
+
+| surface | tools | compact | `indent=2` | `outputSchema` alone |
+|---|---:|---:|---:|---:|
+| before | 63 | 12,650 | 17,285 | 1,079 |
+| **after (+`list_columns`, `set_columns`)** | **65** | **12,930** | **17,607** | **1,113** |
+| **delta** | **+2** | **+280** | **+322** | **+34** |
+
+`move_card`, `create_card`, `list_cards` and `update_cards` take a plain string `column` now instead of the
+three-value literal; that is an argument change, not a tool. The freeze pins and the parity map moved in the
+same PR.

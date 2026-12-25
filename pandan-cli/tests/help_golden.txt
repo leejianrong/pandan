@@ -34,6 +34,8 @@ positional arguments:
     workspace     manage workspaces (list / get / create / update / delete /
                   member)
     epic          manage epics (list / get / create / update / delete)
+    column        manage a board's columns (list / create / update / move /
+                  delete)
     label         manage labels (list / create / update / delete)
     view          manage saved views (list / create / delete)
     cycle         manage cycles / iterations (list / create / update / delete

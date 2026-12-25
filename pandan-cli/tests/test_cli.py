@@ -1997,7 +1997,7 @@ def test_unexpected_error_is_general(monkeypatch, env, capsys):
 def test_usage_error_exits_two(env):
     # argparse exits (SystemExit) with code 2 on a bad invocation.
     with pytest.raises(SystemExit) as exc:
-        cli.run(["move", "7", "not_a_column"])
+        cli.run(["move", "7"])
     assert exc.value.code == cli.EXIT_USAGE
 
 
@@ -5125,11 +5125,11 @@ def test_unknown_flag_is_structured_on_stdout_and_keeps_usage_on_stderr(env, cap
 
 def test_invalid_enum_value_is_a_usage_error_on_stdout(env, capsys):
     with pytest.raises(SystemExit) as exc:
-        cli.run(["move", "7", "not_a_column"])
+        cli.run(["column", "create", "X", "--category", "not_a_category"])
     assert exc.value.code == cli.EXIT_USAGE
     out = capsys.readouterr().out
     assert out.startswith("error\tusage\t")
-    assert "not_a_column" in out
+    assert "not_a_category" in out
 
 
 def test_missing_required_option_is_a_usage_error_on_stdout(env, capsys):

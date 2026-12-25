@@ -70,6 +70,9 @@ from pandan_mcp.server import mcp
 #: **Amended again 2026-12-24 (PAN-268)**: +1 write tool (``add_verdict``) — the
 #: machine-readable reviewer verdict a merge gate reads; a reviewing agent must be able
 #: to record it without a shell.
+#: **Amended again 2026-12-25 (PAN-253, ADR 0029)**: +2 tools — ``list_columns`` (read) and
+#: ``set_columns`` (replace the whole ordered column set, the shape ``definition_of_done``
+#: already has), once boards have per-board columns. No per-column create/update/delete tool.
 FROZEN_TOOLS = frozenset(
     {
         "list_boards", "create_board", "get_board", "update_board", "delete_board",
@@ -91,10 +94,11 @@ FROZEN_TOOLS = frozenset(
         "list_planning_intervals", "planning_interval_metrics",
         "warmup", "use_board",
         "portfolio", "needs_you", "add_verdict",
+        "list_columns", "set_columns",
     }
 )
 
-FROZEN_TOOL_COUNT = 63
+FROZEN_TOOL_COUNT = 65
 
 _WHY_FROZEN = """
 The MCP tool surface is FROZEN at {count} tools by ADR 0019 (V49, amended M9 V69,
@@ -267,11 +271,11 @@ def test_a_nullable_enum_is_never_collapsed():
     advertised contract. The collapse is allow-listed to inert sibling keys
     precisely so this cannot happen.
     """
-    column = _by_name()["list_cards"].input_schema["properties"]["column"]
+    column = _by_name()["update_board"].input_schema["properties"]["default_risk"]
     assert "anyOf" in column, "a nullable enum was collapsed — this narrows it"
     assert {"type": "null"} in column["anyOf"]
     enum_branch = next(o for o in column["anyOf"] if o != {"type": "null"})
-    assert enum_branch["enum"] == ["todo", "in_progress", "done"]
+    assert enum_branch["enum"] == ["low", "normal", "high"]
 
     # And directly, so the guard holds even if list_cards' signature changes.
     nullable_enum = {

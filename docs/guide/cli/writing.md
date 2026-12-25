@@ -379,3 +379,22 @@ missing) until every item is checked — in the CLI, the web app, the API and MC
 auto-sync respects it too: a merged PR leaves a card whose checklist is incomplete where it is.
 In the web app, edit the list under the board's rename menu; tick items in the card's modal.
 Over MCP, `update_board` takes `definition_of_done` / `dod_strict` and `update_card` takes `dod_checked`.
+
+## Columns
+
+Every board has its own columns. Each has a **key** (what a card stores, never changes), a **name**
+(what you see, free to rename) and a **category**: `todo`, `active` or `done`. Metrics, blockers, the
+Definition of Done and dispatch read the category, so a board can call its columns anything.
+
+```bash
+pandan column list
+pandan column create Review --category active --wip-limit 3
+pandan column update review --name "In review" --wip-strict
+pandan column move review --to 1
+pandan column delete review --move-to in_progress --yes
+pandan move KAN-12 review
+```
+
+A board keeps 2 to 12 columns, with at least one `todo` and one `done`. Deleting archives the column;
+if it holds cards, `--move-to` says where they go. A column over its WIP limit warns on a move, or
+refuses it when `--wip-strict` is set.

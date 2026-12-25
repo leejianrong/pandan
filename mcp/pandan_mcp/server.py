@@ -74,7 +74,7 @@ from .request_auth import get_request_token
 from .schema import compact_advertised_schemas
 from .shaping import shape
 
-Column = Literal["todo", "in_progress", "done"]
+Column = str  # a board_column key (ADR 0029); list_columns shows a board's
 Priority = Literal["none", "low", "medium", "high", "urgent"]
 Risk = Literal["low", "normal", "high"]
 LinkKind = Literal["link", "pr", "ci_run", "screenshot", "recording", "note", "artifact"]
@@ -910,6 +910,25 @@ def list_labels(board_id: int | None = None) -> dict[str, Any]:
     returned ids in ``label_ids`` on create_card/update_card, or as the ``label``
     filter on list_cards."""
     return _client_instance().list_labels(_require_board(board_id))
+
+
+@mcp.tool()
+def list_columns(board_id: int | None = None) -> dict[str, Any]:
+    """List a board's columns in order: ``key`` (what a card's ``column`` holds, immutable),
+    ``name``, ``category`` (``todo``/``active``/``done`` — what metrics, blockers and the
+    Definition of Done read), ``wip_limit``/``wip_strict`` and ``card_count``. Use a ``key`` as
+    the ``column`` of create_card/move_card."""
+    return _client_instance().list_columns(_require_board(board_id))
+
+
+@mcp.tool()
+def set_columns(columns: list[dict[str, Any]], board_id: int | None = None) -> dict[str, Any]:
+    """Replace a board's ordered column set in one call (owner only). Each item is
+    ``{"name", "category": "todo"|"active"|"done", "key"?, "color"?, "wip_limit"?,
+    "wip_strict"?}``: echo an existing ``key`` to edit that column, omit it to add one, and a
+    column you leave out is archived (refused while it holds cards: move them first with
+    move_card). 2 to 12 columns, at least one ``todo`` and one ``done``, names unique."""
+    return _client_instance().set_columns(_require_board(board_id), columns)
 
 
 @mcp.tool()
