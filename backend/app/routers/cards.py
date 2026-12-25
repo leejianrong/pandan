@@ -38,7 +38,7 @@ from ..authz import (
     scope_denied,
     visible_board_ids,
 )
-from ..board_columns import check_wip, require_live_column
+from ..board_columns import category_of, check_wip, column_in, require_live_column
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
 from ..card_query import sort_order_by
 from ..db import get_db
@@ -68,7 +68,6 @@ from ..schemas import (
     CardRead,
     CardTrashRead,
     CardUpdate,
-    ColumnEnum,
     CommentCreate,
     CommentRead,
     CommentUpdate,
@@ -317,7 +316,7 @@ def _blocked_predicate():
         .join(blocker, blocker.id == CardDependency.blocker_id)
         .where(
             CardDependency.blocked_id == Card.id,
-            blocker.column != ColumnEnum.done.value,
+            ~column_in(blocker, "done"),
             # A soft-deleted blocker (KAN-19) no longer blocks — no phantom.
             blocker.deleted_at.is_(None),
         )
@@ -350,6 +349,7 @@ def _attach_dependencies(db: Session, cards: Sequence[Card]) -> Sequence[Card]:
             CardDependency.blocker_id,
             CardDependency.blocked_id,
             blocker.column,
+            blocker.board_id,
         )
         .join(blocker, blocker.id == CardDependency.blocker_id)
         .join(blocked, blocked.id == CardDependency.blocked_id)
@@ -366,10 +366,14 @@ def _attach_dependencies(db: Session, cards: Sequence[Card]) -> Sequence[Card]:
     blocks: dict[int, list[int]] = defaultdict(list)
     # blocked_id -> number of its blockers not yet in ``done``.
     active_blockers: dict[int, int] = defaultdict(int)
-    for blocker_id, blocked_id, blocker_column in rows:
+    done_cache: dict[tuple[int, str], bool] = {}
+    for blocker_id, blocked_id, blocker_column, blocker_board in rows:
         blocked_by[blocked_id].append(blocker_id)
         blocks[blocker_id].append(blocked_id)
-        if blocker_column != ColumnEnum.done.value:
+        slot = (blocker_board, blocker_column)
+        if slot not in done_cache:
+            done_cache[slot] = category_of(db, blocker_board, blocker_column) == "done"
+        if not done_cache[slot]:
             active_blockers[blocked_id] += 1
     for card in cards:
         card.blocked_by = sorted(blocked_by.get(card.id, []))
@@ -827,7 +831,7 @@ def list_cards(
         overdue_pred = and_(
             Card.due_date.is_not(None),
             Card.due_date < func.now(),
-            Card.column != ColumnEnum.done.value,
+            ~column_in(Card, "done"),
         )
         if overdue:
             query = query.where(overdue_pred)
@@ -837,7 +841,7 @@ def list_cards(
                 or_(
                     Card.due_date.is_(None),
                     Card.due_date >= func.now(),
-                    Card.column == ColumnEnum.done.value,
+                    column_in(Card, "done"),
                 )
             )
     if needs_human is not None:
@@ -1249,7 +1253,10 @@ def move_card(
         wip = check_wip(db, card.board_id, target_column)
         if wip:
             response.headers["X-WIP-Exceeded"] = wip
-    if target_column == ColumnEnum.done.value and source_column != target_column:
+    if (
+        source_column != target_column
+        and category_of(db, card.board_id, target_column) == "done"
+    ):
         _enforce_definition_of_done(db, card)
 
     # The target column's other cards **on the same board**, in order (the moved
@@ -1731,12 +1738,13 @@ def add_dependency(
         .join(blocker_alias, blocker_alias.id == CardDependency.blocker_id)
         .where(
             CardDependency.blocked_id == card.id,
-            blocker_alias.column != ColumnEnum.done.value,
+            ~column_in(blocker_alias, "done"),
             blocker_alias.deleted_at.is_(None),
         )
     )
     newly_blocked = (
-        active_blockers_before == 0 and blocker.column != ColumnEnum.done.value
+        active_blockers_before == 0
+        and category_of(db, blocker.board_id, blocker.column) != "done"
     )
 
     db.add(CardDependency(blocker_id=blocker_id, blocked_id=card.id))
