@@ -2017,7 +2017,8 @@ def test_board_create_passes_name(monkeypatch, env):
     # and an omitted workspace keeps the board personal, so the normal create is still
     # a one-argument call from the user's point of view.
     assert fake.calls == [
-        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": None, "lifecycle": None})
+        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": None,
+                         "lifecycle": None, "logo": None, "background": None})
     ]
 
 
@@ -2029,7 +2030,8 @@ def test_board_create_passes_an_explicit_key(monkeypatch, env):
     assert fake.calls == [
         (
             "create_board",
-            {"name": "Engineering", "key": "ENG", "workspace_id": None, "lifecycle": None},
+            {"name": "Engineering", "key": "ENG", "workspace_id": None, "lifecycle": None,
+             "logo": None, "background": None},
         )
     ]
 
@@ -2040,7 +2042,8 @@ def test_board_create_passes_an_explicit_workspace(monkeypatch, env):
     fake = patch_client(monkeypatch, FakeClient(result=BOARD))
     assert cli.run(["board", "create", "Roadmap", "--workspace", "9"]) == 0
     assert fake.calls == [
-        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": 9, "lifecycle": None})
+        ("create_board", {"name": "Roadmap", "key": None, "workspace_id": 9,
+                         "lifecycle": None, "logo": None, "background": None})
     ]
 
 
@@ -2189,6 +2192,7 @@ def test_board_update_sends_only_the_flags_passed(monkeypatch, env):
             "outbound_webhook_secret": None,
             "outbound_webhook_enabled": None,
             "workspace_id": None,
+            "logo": None, "background": None,
         }),
     ]
 
@@ -2215,6 +2219,7 @@ def test_board_update_carries_the_whole_outbound_webhook_trio(monkeypatch, env):
             "outbound_webhook_secret": FAKE_WEBHOOK_KEY,
             "outbound_webhook_enabled": True,
             "workspace_id": None,
+            "logo": None, "background": None,
         }),
     ]
 
@@ -2294,6 +2299,7 @@ def test_board_update_autosync_does_not_disturb_the_webhook_trio(monkeypatch, en
             "outbound_webhook_secret": None,
             "outbound_webhook_enabled": None,
             "workspace_id": None,
+            "logo": None, "background": None,
         }),
     ]
 
@@ -2312,6 +2318,8 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "--workspace", "9",
         "--lifecycle", "paused",
         "--default-risk", "high",
+        "--logo", "🧪",
+        "--background", "sky",
         "--autosync-enabled",
         "--autosync-advance-to-done",
         "--outbound-webhook-url", "https://hooks.example/pandan",
@@ -2331,6 +2339,8 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "outbound_webhook_secret",
         "outbound_webhook_enabled",
         "workspace_id",
+        "logo",
+        "background",
     }
     assert sent["key"] == "PDN"
     assert sent["workspace_id"] == 9

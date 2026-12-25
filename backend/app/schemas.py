@@ -6,6 +6,7 @@ Epic{Create,Update,Read} are the contract for the separate epic entity (ADR 0009
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from datetime import date, datetime
 from enum import Enum
@@ -28,7 +29,12 @@ from .board_keys import (
     reserved_board_key_error,
 )
 from .emoji import MAX_LABEL_EMOJI_LEN, is_single_grapheme, label_emoji_error
-from .palette import is_valid_label_color, label_color_error
+from .palette import (
+    board_background_error,
+    is_board_background,
+    is_valid_label_color,
+    label_color_error,
+)
 
 
 def _validate_board_key(v: str | None) -> str | None:
@@ -922,6 +928,27 @@ class BoardLifecycle(str, Enum):
     archived = "archived"
 
 
+MAX_BOARD_LOGO_LEN = 500  # board.logo varchar(500)
+MAX_BOARD_BACKGROUND_LEN = 32  # board.background varchar(32)
+
+
+def _validate_board_logo(v: str | None) -> str | None:
+    """A logo is one emoji (grapheme) or an http(s) URL with no whitespace (PAN-232)."""
+    if v is None:
+        return v
+    if is_single_grapheme(v):
+        return v
+    if re.fullmatch(r"https?://[^\s]+", v):
+        return v
+    raise ValueError("must be a single emoji or an http(s) image URL")
+
+
+def _validate_board_background(v: str | None) -> str | None:
+    if v is not None and not is_board_background(v):
+        raise ValueError(board_background_error())
+    return v
+
+
 class BoardCreate(BaseModel):
     """Create a board (M3 V7, ADR 0012). The owner is set from the session, not the
     request body.
@@ -946,6 +973,18 @@ class BoardCreate(BaseModel):
     lifecycle: BoardLifecycle = BoardLifecycle.active
     default_risk: RiskEnum = RiskEnum.normal
     workspace_id: int | None = None
+    logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
+    background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+
+    @field_validator("logo")
+    @classmethod
+    def logo_ok(cls, v: str | None) -> str | None:
+        return _validate_board_logo(v)
+
+    @field_validator("background")
+    @classmethod
+    def background_ok(cls, v: str | None) -> str | None:
+        return _validate_board_background(v)
 
     @field_validator("name")
     @classmethod
@@ -994,6 +1033,19 @@ class BoardUpdate(BaseModel):
     ] = None
     outbound_webhook_enabled: bool | None = None
     workspace_id: int | None = None
+    # PAN-232: ``null`` clears (a tile may go back to unstyled), unlike lifecycle.
+    logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
+    background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+
+    @field_validator("logo")
+    @classmethod
+    def logo_ok(cls, v: str | None) -> str | None:
+        return _validate_board_logo(v)
+
+    @field_validator("background")
+    @classmethod
+    def background_ok(cls, v: str | None) -> str | None:
+        return _validate_board_background(v)
 
     @field_validator("name")
     @classmethod
@@ -1098,6 +1150,9 @@ class BoardRead(BaseModel):
     lifecycle: BoardLifecycle = BoardLifecycle.active
     # PAN-266: the risk tier a new card here starts at.
     default_risk: RiskEnum = RiskEnum.normal
+    # PAN-232: tile styling — an emoji or image URL, and a palette token.
+    logo: str | None = None
+    background: str | None = None
     # PAN-269: the board's Definition of Done and whether it gates moving to done.
     definition_of_done: list[DodItem] = []
     dod_strict: bool = False

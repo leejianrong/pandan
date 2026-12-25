@@ -319,6 +319,9 @@ export interface Board {
   definition_of_done?: DodItem[];
   dod_strict?: boolean;
   lifecycle?: BoardLifecycle;
+  // Tile styling (PAN-232): an emoji or image URL, and a palette token.
+  logo?: string | null;
+  background?: string | null;
   // The board's short ref prefix — the `ENG` in a board-local `ENG-14` (M8 V51,
   // KAN-972). Unique per OWNER, not globally, so this alone does not identify a
   // board across users; `ticket_number` stays the cross-board address. Nothing

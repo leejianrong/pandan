@@ -775,6 +775,8 @@ def test_update_board_advertises_every_boardupdate_field():
         "outbound_webhook_secret",
         "outbound_webhook_enabled",
         "workspace_id",
+        "logo",
+        "background",
     }
 
 

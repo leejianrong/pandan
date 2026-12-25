@@ -315,8 +315,13 @@ class PandanClient:
         key: str | None = None,
         workspace_id: int | None = None,
         lifecycle: str | None = None,
+        logo: str | None = None,
+        background: str | None = None,
     ) -> dict[str, Any]:
         """Create a board owned by the caller's user.
+
+        ``logo`` (an emoji or an http(s) image URL) and ``background`` (a palette token)
+        style its tile (PAN-232); a bad value is a 422.
 
         ``key`` (V51, KAN-972) is the board's short ref prefix — the ``ENG`` in
         ``ENG-14`` — and is **optional on purpose**: omit it and the server derives
@@ -329,7 +334,14 @@ class PandanClient:
         Omit it and the board stays personal (``workspace_id: null``), today's unchanged
         default."""
         payload = _clean(
-            {"name": name, "key": key, "workspace_id": workspace_id, "lifecycle": lifecycle}
+            {
+                "name": name,
+                "key": key,
+                "workspace_id": workspace_id,
+                "lifecycle": lifecycle,
+                "logo": logo,
+                "background": background,
+            }
         )
         return self._request("POST", "/boards", json=payload).json()
 
@@ -349,8 +361,13 @@ class PandanClient:
         outbound_webhook_secret: str | None = None,
         outbound_webhook_enabled: bool | None = None,
         workspace_id: int | None = None,
+        logo: str | None = None,
+        background: str | None = None,
     ) -> dict[str, Any]:
         """PATCH a board's settings — only the arguments you pass are sent.
+
+        ``logo``/``background`` (PAN-232) style the tile; pass ``""`` to clear one
+        (sent as an explicit ``null``).
 
         ``name`` renames it; ``key`` changes its board-local ref prefix (V51 — 422 if
         malformed or reserved, 409 if another of your boards already uses it, and
@@ -382,8 +399,13 @@ class PandanClient:
                 "outbound_webhook_secret": outbound_webhook_secret,
                 "outbound_webhook_enabled": outbound_webhook_enabled,
                 "workspace_id": workspace_id,
+                "logo": logo,
+                "background": background,
             }
         )
+        for style in ("logo", "background"):
+            if payload.get(style) == "":
+                payload[style] = None
         return self._request("PATCH", f"/boards/{board_id}", json=payload).json()
 
     def get_board(self, board_id: int) -> dict[str, Any]:
