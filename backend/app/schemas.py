@@ -2191,3 +2191,84 @@ class AuthorizeRedirect(BaseModel):
     Pandan's own UI entirely."""
 
     redirect_to: str
+
+
+# --- board columns (ADR 0029, PAN-251) ---------------------------------------------------
+
+MAX_BOARD_COLUMNS = 12
+MIN_BOARD_COLUMNS = 2
+
+
+class ColumnCategory(str, Enum):
+    todo = "todo"
+    active = "active"
+    done = "done"
+
+
+class BoardColumnInput(BaseModel):
+    """One column in a create, or in a whole-set replace (``key`` echoes an existing one)."""
+
+    key: Annotated[str | None, Field(max_length=32, pattern=r"^[a-z][a-z0-9_]*$")] = None
+    name: Annotated[str, Field(min_length=1, max_length=64)]
+    category: ColumnCategory
+    color: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+    wip_limit: Annotated[int | None, Field(ge=1, le=999)] = None
+    wip_strict: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def name_non_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("name must not be empty")
+        return v.strip()
+
+    @field_validator("color")
+    @classmethod
+    def color_ok(cls, v: str | None) -> str | None:
+        return _validate_board_background(v)
+
+
+class BoardColumnUpdate(BaseModel):
+    """Edit one column. Only sent fields change; ``color`` and ``wip_limit`` accept null to
+    clear. ``position`` is the 0-based index among live columns."""
+
+    name: Annotated[str | None, Field(min_length=1, max_length=64)] = None
+    category: ColumnCategory | None = None
+    color: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+    wip_limit: Annotated[int | None, Field(ge=1, le=999)] = None
+    wip_strict: bool | None = None
+    position: Annotated[int | None, Field(ge=0)] = None
+
+    @field_validator("name", "category", "wip_strict", "position", mode="before")
+    @classmethod
+    def not_null(cls, v):
+        if v is None:
+            raise ValueError("must not be null (omit it to leave it unchanged)")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def name_non_blank(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("name must not be empty")
+        return v.strip() if v else v
+
+    @field_validator("color")
+    @classmethod
+    def color_ok(cls, v: str | None) -> str | None:
+        return _validate_board_background(v)
+
+
+class BoardColumnRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    name: str
+    category: ColumnCategory
+    position: int
+    color: str | None
+    wip_limit: int | None
+    wip_strict: bool
+    archived_at: datetime | None = None
+    # Live (not trashed) cards in the column, attached by the router.
+    card_count: int = 0
