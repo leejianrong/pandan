@@ -27,7 +27,7 @@ def test_create_derives_a_key_and_appends(logged_in_client):
     r = logged_in_client.post(_url(board), json={"name": "In Review!", "category": "active"})
     assert r.status_code == 201, r.text
     assert r.json()["key"] == "in_review" and r.json()["position"] == 3
-    again = logged_in_client.post(_url(board), json={"name": "in review ", "category": "active"})
+    again = logged_in_client.post(_url(board), json={"name": " in REVIEW! ", "category": "active"})
     assert again.status_code == 422  # names are unique ignoring case
 
 
