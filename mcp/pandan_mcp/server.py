@@ -261,8 +261,13 @@ def create_board(
     key: str | None = None,
     workspace_id: int | None = None,
     lifecycle: str | None = None,
+    logo: str | None = None,
+    background: str | None = None,
 ) -> dict[str, Any]:
     """Create a new board owned by you; returns it (including its id and key).
+
+    ``logo`` (one emoji, or an http(s) image URL) and ``background`` (a palette token:
+    sky, blue, ...) style its tile; a bad value is a 422 that lists the tokens.
 
     ``key`` is the board's short ref prefix — the ``ENG`` in a board-local ``ENG-14``
     — 2-10 chars, an uppercase letter then uppercase letters/digits, and unique among
@@ -277,7 +282,8 @@ def create_board(
     board stays personal (``workspace_id: null``). ``lifecycle`` is the project's state —
     ``active`` (default), ``maintenance``, ``incubating``, ``paused`` or ``archived``."""
     return _client_instance().create_board(
-        name, key=key, workspace_id=workspace_id, lifecycle=lifecycle
+        name, key=key, workspace_id=workspace_id, lifecycle=lifecycle,
+        logo=logo, background=background,
     )
 
 
@@ -303,8 +309,12 @@ def update_board(
     outbound_webhook_secret: str | None = None,
     outbound_webhook_enabled: bool | None = None,
     workspace_id: int | None = None,
+    logo: str | None = None,
+    background: str | None = None,
 ) -> dict[str, Any]:
     """Update a board's settings (only the arguments you pass are changed): ``name``;
+    ``logo`` (one emoji or an http(s) image URL) and ``background`` (a palette token) style
+    its tile — pass ``""`` to clear one;
     ``lifecycle`` (``active``/``maintenance``/``incubating``/``paused``/``archived``);
     ``default_risk`` (low/normal/high — the risk a new card here starts at);
     ``definition_of_done`` (**replaces** the board's checklist: a list of ``{"text", "id"?}``,
@@ -338,6 +348,8 @@ def update_board(
         outbound_webhook_secret=outbound_webhook_secret,
         outbound_webhook_enabled=outbound_webhook_enabled,
         workspace_id=workspace_id,
+        logo=logo,
+        background=background,
     )
 
 

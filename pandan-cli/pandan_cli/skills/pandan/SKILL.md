@@ -261,6 +261,8 @@ Portfolio and attention: `pandan portfolio` (all boards, health signals, `--life
 active|maintenance|incubating|paused|archived`. MCP twins: `add_link(kind=)`, `add_verdict`,
 `update_card(risk, acceptance, dod_checked)`, `update_board(default_risk, definition_of_done,
 dod_strict)`, `portfolio`, `needs_you`.
+Tile style: `board create/update --logo <emoji|https URL> --background <palette token>` (`""` clears);
+MCP `create_board`/`update_board` take `logo`, `background`.
 
 ## Command surface
 

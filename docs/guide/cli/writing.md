@@ -200,6 +200,11 @@ A board's **lifecycle** says where the project stands: `active` (the default), `
 portfolio of many projects can be filtered and ranked by what is actually in play. `board list
 --lifecycle` takes the flag more than once.
 
+A board's tile can carry a **logo** (one emoji, or an http(s) image URL; no uploads) and a
+**background** (one of the palette colour tokens, such as `sky`):
+`pandan board update 5 --logo 🧪 --background sky`. Pass `""` to clear either. A bad value is
+rejected with the list of valid tokens.
+
 Every board has a **key** — a short prefix like `ENG`, two to ten characters, an uppercase letter
 followed by uppercase letters and digits. Omit `--key` and one is derived from the name, so a create
 never fails on naming. Keys are unique among *your* boards, not globally: another user can hold `ENG`

@@ -249,6 +249,8 @@ def create_board(
             workspace_id=payload.workspace_id,
             lifecycle=payload.lifecycle.value,
             default_risk=payload.default_risk.value,
+            logo=payload.logo,
+            background=payload.background,
         )
         db.add(board)
         try:

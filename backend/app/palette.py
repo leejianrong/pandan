@@ -142,3 +142,12 @@ def label_color_error() -> str:
         "must be a palette token or a hex colour like '#0ea5e9'; "
         f"palette tokens are: {', '.join(LABEL_PALETTE)}"
     )
+
+
+def is_board_background(value: str) -> bool:
+    """A board background is a palette token only: no hex, so it always has a dark variant."""
+    return value in LABEL_PALETTE
+
+
+def board_background_error() -> str:
+    return f"must be a palette token; palette tokens are: {', '.join(LABEL_PALETTE)}"

@@ -2903,7 +2903,8 @@ def _cmd_board_create(client: PandanClient, config: Config, args: argparse.Names
     # namespace of its own (ADR 0021 §Consequences), so unlike --board there is no
     # richer form to resolve; `pandan workspace list` is how you find the id.
     return client.create_board(
-        args.name, key=args.key, workspace_id=args.workspace, lifecycle=args.lifecycle
+        args.name, key=args.key, workspace_id=args.workspace, lifecycle=args.lifecycle,
+        logo=args.logo, background=args.background,
     )
 
 
@@ -2974,10 +2975,13 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
         "outbound_webhook_secret": secret,
         "outbound_webhook_enabled": args.outbound_webhook_enabled,
         "workspace_id": args.workspace,
+        "logo": args.logo,
+        "background": args.background,
     }
     if all(value is None for value in fields.values()):
         raise CliError(
             "nothing to update (pass --name / --key / --lifecycle / --default-risk / --workspace / "
+            "--logo / --background / "
             "--dod / --clear-dod / --dod-strict|--no-dod-strict / "
             "--autosync-enabled|-disabled / "
             "--autosync-advance-to-done|--no-autosync-advance-to-done / "
@@ -4533,6 +4537,12 @@ def build_parser() -> argparse.ArgumentParser:
             "see `pandan workspace list`"
         ),
     )
+    p_board_create.add_argument(
+        "--logo", help="tile logo: one emoji or an http(s) image URL (\"\" clears it)"
+    )
+    p_board_create.add_argument(
+        "--background", help="tile background: a palette token such as sky (\"\" clears it)"
+    )
     p_board_create.set_defaults(
         func=_cmd_board_create, noun="board", hints=_HINTS["board create"]
     )
@@ -4564,6 +4574,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_board_update.add_argument(
         "--no-dod-strict", dest="dod_strict", action="store_const", const=False,
         help="stop refusing; the checklist stays advisory",
+    )
+    p_board_update.add_argument(
+        "--logo", help="tile logo: one emoji or an http(s) image URL (\"\" clears it)"
+    )
+    p_board_update.add_argument(
+        "--background", help="tile background: a palette token such as sky (\"\" clears it)"
     )
     p_board_update.add_argument(
         "--default-risk", dest="default_risk", choices=RISKS,
