@@ -24,7 +24,7 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import and_, case, func, or_, select, tuple_
+from sqlalchemy import and_, case, exists, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from .. import outbound
@@ -38,12 +38,14 @@ from ..authz import (
     scope_denied,
     visible_board_ids,
 )
+from ..board_columns import check_wip, require_live_column
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
 from ..card_query import sort_order_by
 from ..db import get_db
 from ..dod import unchecked_dod
 from ..models import (
     Board,
+    BoardColumn,
     Card,
     CardComment,
     CardDependency,
@@ -609,7 +611,7 @@ def list_cards(
     board_id: int | None = None,
     ids: str | None = None,
     refs: str | None = None,
-    column: ColumnEnum | None = None,
+    column: str | None = None,
     epic_id: int | None = None,
     cycle_id: int | None = None,
     updated_since: datetime | None = None,
@@ -788,7 +790,13 @@ def list_cards(
             selector_predicates.append(Card.board_seq.in_(selector_local_seqs))
         query = query.where(or_(*selector_predicates))
     if column is not None:
-        query = query.where(Card.column == column.value)
+        # Keys are per board, so an unknown one is only knowable as "no board has it".
+        if not db.scalar(select(exists().where(BoardColumn.key == column))):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"no board has a column {column!r}",
+            )
+        query = query.where(Card.column == column)
     if epic_id is not None:
         query = query.where(Card.epic_id == epic_id)
     if cycle_id is not None:
@@ -985,14 +993,16 @@ def _create_card_row(
     label_ids = _validate_labels(db, payload.label_ids, board_id)
     if board_seq is None:
         board_seq = allocate_card_seqs(db, board_id)[0]
-    enforce_move_into(principal, payload.column.value)
+    enforce_move_into(principal, payload.column)
+    require_live_column(db, board_id, payload.column)
+    check_wip(db, board_id, payload.column)  # strict limits refuse; soft ones are move-only
     card = Card(
         board_id=board_id,
         board_seq=board_seq,
         title=payload.title,
         description=payload.description,
-        column=payload.column.value,
-        position=next_position(db, board_id, payload.column.value),
+        column=payload.column,
+        position=next_position(db, board_id, payload.column),
         story_points=payload.story_points,
         assignee=payload.assignee,
         epic_id=payload.epic_id,
@@ -1224,6 +1234,7 @@ def delete_card(
 def move_card(
     card_id: int,
     payload: CardMove,
+    response: Response,
     db: Session = Depends(get_db),
     principal: User = Depends(get_principal),
 ) -> Card:
@@ -1231,8 +1242,13 @@ def move_card(
     authorize_board(db, principal, card.board_id, Access.WRITE)
 
     source_column = card.column
-    target_column = payload.column.value
+    target_column = payload.column
     enforce_move_into(principal, target_column)
+    require_live_column(db, card.board_id, target_column)
+    if source_column != target_column:
+        wip = check_wip(db, card.board_id, target_column)
+        if wip:
+            response.headers["X-WIP-Exceeded"] = wip
     if target_column == ColumnEnum.done.value and source_column != target_column:
         _enforce_definition_of_done(db, card)
 

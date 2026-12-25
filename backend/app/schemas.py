@@ -213,7 +213,8 @@ STORY_POINTS = {1, 2, 3, 5, 8, 13}
 class CardCreate(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=MAX_TITLE_LEN)]
     description: Annotated[str | None, Field(max_length=MAX_DESCRIPTION_LEN)] = None
-    column: ColumnEnum = ColumnEnum.todo
+    # A ``board_column.key`` of the card's board (ADR 0029); the router checks it is live.
+    column: Annotated[str, Field(min_length=1, max_length=32)] = "todo"
     story_points: int | None = None
     assignee: Annotated[str | None, Field(max_length=MAX_ASSIGNEE_LEN)] = None
     # Optional parent epic. That the id references an existing epic is checked in
@@ -336,7 +337,7 @@ class CardBatchUpdateItem(CardUpdate):
 
 
 class CardMove(BaseModel):
-    column: ColumnEnum
+    column: Annotated[str, Field(min_length=1, max_length=32)]
     position: int | None = Field(default=None, ge=0)
 
 
@@ -709,7 +710,7 @@ class CardRead(BaseModel):
     ref: str | None = None
     title: str
     description: str | None
-    column: ColumnEnum
+    column: str
     position: int
     story_points: int | None
     assignee: str | None
@@ -1675,7 +1676,7 @@ class CardQuery(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    column: ColumnEnum | None = None
+    column: str | None = None
     epic_id: int | None = None
     # Filter to stories in one cycle/iteration (V33, KAN-297); mirrors ``epic_id``.
     cycle_id: int | None = None

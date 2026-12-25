@@ -76,3 +76,41 @@ def card_counts(db: Session, board_id: int) -> dict[str, int]:
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def require_live_column(db: Session, board_id: int, key: str) -> BoardColumn:
+    """The live column ``key`` of this board, else a ``422`` (a card can only sit in a column
+    of its own board, so a key from another board, an archived key or a typo all land here)."""
+    column = db.scalar(
+        select(BoardColumn).where(
+            BoardColumn.board_id == board_id,
+            BoardColumn.key == key,
+            BoardColumn.archived_at.is_(None),
+        )
+    )
+    if column is None:
+        names = ", ".join(c.key for c in live_columns(db, board_id))
+        raise _422(f"column {key!r} is not a column of this board; its columns are: {names}")
+    return column
+
+
+def check_wip(db: Session, board_id: int, key: str) -> str | None:
+    """What a card entering ``key`` does to its WIP limit (ADR 0029 §7). Returns
+    ``"<key> <count>/<limit>"`` when the entry would exceed a soft limit, raises ``409`` when
+    the limit is strict, and returns ``None`` when there is room or no limit."""
+    column = require_live_column(db, board_id, key)
+    if column.wip_limit is None:
+        return None
+    count = db.scalar(
+        select(func.count())
+        .select_from(Card)
+        .where(Card.board_id == board_id, Card.column == key, Card.deleted_at.is_(None))
+    ) or 0
+    if count + 1 <= column.wip_limit:
+        return None
+    if column.wip_strict:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"column {column.name!r} is at its WIP limit ({count}/{column.wip_limit})",
+        )
+    return f"{key} {count + 1}/{column.wip_limit}"
