@@ -48,6 +48,7 @@ from sqlalchemy.orm import Session, aliased
 from ..activity import record_activity
 from ..auth_models import User
 from ..authz import Access, authorize_board, enforce_move_into, get_principal, visible_board_ids
+from ..board_columns import seed_default_columns
 from ..board_keys import allocate_board_key
 from ..board_seq import card_ref
 from ..db import get_db
@@ -255,6 +256,8 @@ def create_board(
             kaya_url=payload.kaya_url,
         )
         db.add(board)
+        db.flush()
+        seed_default_columns(db, board.id)
         try:
             db.commit()
         except IntegrityError:
