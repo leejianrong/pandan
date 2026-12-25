@@ -3,7 +3,7 @@
   import type { EpicHealth } from "../api";
   import type { Epic } from "../api";
   import { labelColor } from "../api";
-  import { cardsForEpic, removeEpic } from "../board.svelte";
+  import { cardsForEpic, categoryOf, removeEpic } from "../board.svelte";
   import { displayRef } from "../tickets";
   import EpicModal from "./EpicModal.svelte";
 
@@ -127,7 +127,7 @@
     {#if stories.length > 0}
       <ul class="epic-stories">
         {#each stories as story (story.id)}
-          <li class:is-done={story.column === "done"}>
+          <li class:is-done={categoryOf(story.column) === "done"}>
             <span class="sdot {story.column}" aria-hidden="true"></span>
             <span class="ticket" title={story.ticket_number}>{displayRef(story)}</span>
             <span class="stitle">{story.title}</span>

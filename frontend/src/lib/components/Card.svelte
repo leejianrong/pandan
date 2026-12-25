@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Ban, CalendarClock, Hand, Link as LinkIcon, Pencil, Trash2 } from "lucide-svelte";
   import { labelColor, type Card, type Priority } from "../api";
-  import { cardById, epicFor, removeCard } from "../board.svelte";
+  import { cardById, categoryOf, epicFor, removeCard } from "../board.svelte";
   import { kbd } from "../keyboard.svelte";
   import { displayRef } from "../tickets";
   import CardModal from "./CardModal.svelte";
@@ -27,7 +27,7 @@
     if (!card.due_date) return null;
     const d = new Date(card.due_date);
     if (Number.isNaN(d.getTime())) return null;
-    const overdue = d.getTime() < Date.now() && card.column !== "done";
+    const overdue = d.getTime() < Date.now() && categoryOf(card.column) !== "done";
     return {
       text: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
       title: d.toLocaleString(),

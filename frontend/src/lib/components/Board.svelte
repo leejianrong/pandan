@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { board, cardsFor, COLUMNS, refetch, viewStore } from "../board.svelte";
+  import { board, cardsFor, columnList, refetch, viewStore } from "../board.svelte";
   import { handleBoardKeydown } from "../keyboard.svelte";
   import Column from "./Column.svelte";
   import ViewSwitcher from "./ViewSwitcher.svelte";
@@ -64,7 +64,7 @@
   <BoardTable />
 {:else}
   <div class="board-col-indicator" role="tablist" aria-label="Column">
-    {#each COLUMNS as col, i (col.key)}
+    {#each columnList() as col, i (col.key)}
       <button
         type="button"
         class="board-col-dot"
@@ -77,7 +77,7 @@
     {/each}
   </div>
   <div class="board" bind:this={boardEl} onscroll={onBoardScroll}>
-    {#each COLUMNS as col (col.key)}
+    {#each columnList() as col (col.key)}
       <Column column={col.key} label={col.label} cards={cardsFor(col.key)} />
     {/each}
   </div>

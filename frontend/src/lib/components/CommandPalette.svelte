@@ -24,7 +24,7 @@
   import Modal from "./Modal.svelte";
   import { Command } from "./ui";
   import type { CommandGroup, CommandItem } from "./ui";
-  import { COLUMNS, boardStore, board, epicStore, setActiveBoard, addCard, moveCard, setQuery, setActiveView } from "../board.svelte";
+  import { columnList, firstTodoKey, boardStore, board, epicStore, setActiveBoard, addCard, moveCard, setQuery, setActiveView } from "../board.svelte";
   import { themeStore, toggleTheme } from "../theme.svelte";
   import { displayRef } from "../tickets";
   import type { Column } from "../api";
@@ -198,7 +198,7 @@
             value: "do-create",
             label: `Create card "${title}"`,
             icon: Plus,
-            onSelect: () => run(() => addCard({ title, column: "todo" })),
+            onSelect: () => run(() => addCard({ title, column: firstTodoKey() })),
           },
         ],
       },
@@ -223,7 +223,7 @@
   }
 
   function moveTargetGroups(): CommandGroup[] {
-    const items: CommandItem[] = COLUMNS.map((col) => ({
+    const items: CommandItem[] = columnList().map((col) => ({
       value: col.key,
       label: `Move ${moveCardLabel} to ${col.label}`,
       icon: MoveRight,
@@ -280,7 +280,7 @@
 
   // Filters map to the existing card query grammar (setQuery / setActiveView).
   function filterGroups(): CommandGroup[] {
-    const columnItems: CommandItem[] = COLUMNS.map((col) => ({
+    const columnItems: CommandItem[] = columnList().map((col) => ({
       value: `filter-${col.key}`,
       label: `Filter: ${col.label}`,
       icon: ListFilter,

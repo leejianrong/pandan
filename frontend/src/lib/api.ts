@@ -5,7 +5,20 @@
 // backend also serves a temporary /api alias, but the SPA rides the versioned path.
 const API = "/api/v1";
 
-export type Column = "todo" | "in_progress" | "done";
+// A board_column key (ADR 0029): every board has its own, the default three being
+// todo / in_progress / done. What a column *means* is its category.
+export type Column = string;
+export type ColumnCategory = "todo" | "active" | "done";
+export interface BoardColumn {
+  key: string;
+  name: string;
+  category: ColumnCategory;
+  position: number;
+  color: string | null;
+  wip_limit: number | null;
+  wip_strict: boolean;
+  card_count: number;
+}
 
 // Card priority (M5 V11, KAN-244). Must stay in sync with the backend's
 // VALID_PRIORITIES / ck_card_priority (models) and PriorityEnum (schemas) — the
@@ -1561,4 +1574,57 @@ export async function startGitHubLogin(): Promise<void> {
   if (!res.ok) throw new ApiError(res.status, await parseError(res));
   const { authorization_url } = await res.json();
   window.location.href = authorization_url;
+}
+
+
+// --- board columns (ADR 0029, PAN-254) --------------------------------------------------
+
+export async function listColumns(boardId: number): Promise<BoardColumn[]> {
+  const res = await fetch(`${API}/boards/${boardId}/columns`);
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
+export async function createColumn(
+  boardId: number,
+  payload: { name: string; category: ColumnCategory },
+): Promise<BoardColumn> {
+  const res = await fetch(`${API}/boards/${boardId}/columns`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
+export interface BoardColumnPatch {
+  name?: string;
+  category?: ColumnCategory;
+  color?: string | null;
+  wip_limit?: number | null;
+  wip_strict?: boolean;
+  position?: number;
+}
+
+export async function updateColumn(
+  boardId: number,
+  key: string,
+  payload: BoardColumnPatch,
+): Promise<BoardColumn> {
+  const res = await fetch(`${API}/boards/${boardId}/columns/${encodeURIComponent(key)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
+  return res.json();
+}
+
+export async function deleteColumn(boardId: number, key: string, moveTo?: string): Promise<void> {
+  const qs = moveTo ? `?move_to=${encodeURIComponent(moveTo)}` : "";
+  const res = await fetch(`${API}/boards/${boardId}/columns/${encodeURIComponent(key)}${qs}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new ApiError(res.status, await parseError(res));
 }

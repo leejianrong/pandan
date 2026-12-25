@@ -48,6 +48,9 @@ import {
   type CycleGenerateRequest,
   type CardUpdate,
   type Column,
+  type BoardColumn,
+  type ColumnCategory,
+  listColumns,
   type Epic,
   type EpicCreate,
   type EpicUpdate,
@@ -55,11 +58,49 @@ import {
   type SavedView,
 } from "./api";
 
-export const COLUMNS: { key: Column; label: string }[] = [
-  { key: "todo", label: "Todo" },
-  { key: "in_progress", label: "In Progress" },
-  { key: "done", label: "Done" },
+// The active board's columns (ADR 0029). Until they load, the default three, so a board
+// never renders empty while the request is in flight.
+const DEFAULT_COLUMN_LIST: BoardColumn[] = [
+  { key: "todo", name: "Todo", category: "todo", position: 0, color: null, wip_limit: null, wip_strict: false, card_count: 0 },
+  { key: "in_progress", name: "In Progress", category: "active", position: 1, color: null, wip_limit: null, wip_strict: false, card_count: 0 },
+  { key: "done", name: "Done", category: "done", position: 2, color: null, wip_limit: null, wip_strict: false, card_count: 0 },
 ];
+
+export const columnStore = $state<{ columns: BoardColumn[]; error: string | null }>({
+  columns: DEFAULT_COLUMN_LIST,
+  error: null,
+});
+
+export async function refetchColumns(): Promise<void> {
+  columnStore.error = null;
+  if (boardStore.activeBoardId == null) {
+    columnStore.columns = DEFAULT_COLUMN_LIST;
+    return;
+  }
+  try {
+    columnStore.columns = await listColumns(boardStore.activeBoardId);
+  } catch (e) {
+    columnStore.error = e instanceof Error ? e.message : "Failed to load columns";
+  }
+}
+
+// The board's columns as board/pickers want them: {key, label}, in order.
+export function columnList(): { key: Column; label: string }[] {
+  return columnStore.columns.map((c) => ({ key: c.key, label: c.name }));
+}
+
+// What a column key means (todo / active / done). Falls back to the key itself for the
+// default three, so a card read before the columns arrive still classifies.
+export function categoryOf(key: Column): ColumnCategory {
+  const hit = columnStore.columns.find((c) => c.key === key);
+  if (hit) return hit.category;
+  return key === "done" ? "done" : key === "in_progress" ? "active" : "todo";
+}
+
+// The column a quick-add lands in: the board's first todo-category column.
+export function firstTodoKey(): Column {
+  return columnStore.columns.find((c) => c.category === "todo")?.key ?? "todo";
+}
 
 // Boards (M3 V7). The active board scopes the card/epic views + creates. Its id is
 // persisted per-browser so a reload keeps you on the same board.
@@ -121,6 +162,7 @@ export async function setActiveBoard(id: number): Promise<void> {
     refetch(),
     refetchEpics(),
     refetchLabels(),
+    refetchColumns(),
     refetchViews(),
     refetchBacklog(),
     refetchCycles(),
@@ -169,7 +211,7 @@ export async function removeBoard(id: number): Promise<void> {
   // new one (its cards/epics were cascade-deleted server-side).
   if (boardStore.activeBoardId === id) boardStore.activeBoardId = null;
   await refetchBoards();
-  await Promise.all([refetch(), refetchEpics(), refetchLabels()]);
+  await Promise.all([refetch(), refetchEpics(), refetchLabels(), refetchColumns()]);
 }
 
 // A single reactive object; we mutate its properties (never reassign the export).
@@ -272,7 +314,7 @@ export function hiddenDoneCount(): number {
 export function cardsFor(column: Column): Card[] {
   const cards = scoped.visible.filter((c) => c.column === column);
   // Done reads newest-completed first (PAN-237); cards without a done_at sink.
-  if (column === "done") {
+  if (categoryOf(column) === "done") {
     return cards.sort(
       (a, b) =>
         (b.done_at ? Date.parse(b.done_at) : 0) - (a.done_at ? Date.parse(a.done_at) : 0) ||
