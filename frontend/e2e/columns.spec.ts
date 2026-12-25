@@ -24,7 +24,7 @@ test("add and rename a column from the editor; the board updates without reload"
   await rename.press("Tab");
   await expect(dialog.getByLabel("Name of Checking")).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(dropzone(page, "Checking")).toBeVisible();
   await expect(dropzone(page, "Todo")).toBeVisible();
 });
