@@ -2,7 +2,8 @@
   // Board switcher in the top bar (M3 V7): select the active board, and
   // create / rename / delete boards. Selecting a board reloads the board view
   // for it (board.svelte.ts owns the state + server calls).
-  import { Plus, MoreHorizontal, Pencil, Trash2, ExternalLink, NotebookText } from "lucide-svelte";
+  import { Plus, MoreHorizontal, Pencil, Trash2, ExternalLink, NotebookText, Columns3 } from "lucide-svelte";
+  import ColumnEditor from "./ColumnEditor.svelte";
   import {
     addBoard,
     boardStore,
@@ -66,8 +67,10 @@
 
   // Rename/Delete live in a "⋯" DropdownMenu — Bits UI handles outside-click,
   // Escape, and focus, so no manual document listeners are needed here.
+  let editingColumns = $state(false);
   const boardMenuItems = $derived<MenuItem[]>([
     { label: "Rename board", icon: Pencil, onSelect: startRename },
+    { label: "Edit columns", icon: Columns3, onSelect: () => (editingColumns = true) },
     {
       label: "Delete board",
       icon: Trash2,
@@ -277,6 +280,10 @@
     {/if}
   {/if}
 </div>
+
+{#if editingColumns}
+  <ColumnEditor onclose={() => (editingColumns = false)} />
+{/if}
 
 <style>
   /* Constrain the board Select trigger (which is width:100%) in the top bar. */

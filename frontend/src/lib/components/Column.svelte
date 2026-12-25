@@ -3,7 +3,7 @@
   import { Plus } from "lucide-svelte";
   import { dndzone, TRIGGERS, type DndEvent } from "svelte-dnd-action";
   import type { Card as CardType, Column } from "../api";
-  import { board, moveCard } from "../board.svelte";
+  import { board, categoryOf, moveCard } from "../board.svelte";
   import { serverDropIndex } from "../sprintScope";
   import { kbd } from "../keyboard.svelte";
   import Card from "./Card.svelte";
@@ -50,7 +50,7 @@
       if (position >= 0) {
         // The moved item still carries its pre-drop column until refetch, so
         // this is a genuine arrival from elsewhere, not a same-column reorder.
-        if (column === "done" && items[position].column !== "done") {
+        if (categoryOf(column) === "done" && categoryOf(items[position].column) !== "done") {
           celebrating = true;
         }
         // `position` is an index among the *visible* cards; the server indexes the

@@ -20,7 +20,7 @@
     addCardLink,
     board,
     cardById,
-    COLUMNS,
+    columnList,
     editCard,
     epicFor,
     epicStore,
@@ -208,7 +208,7 @@
   const labelOptions = $derived(labelStore.labels);
 
   // Option lists for the standardized Select primitives.
-  const statusOptions = COLUMNS.map((c) => ({ value: c.key, label: c.label }));
+  const statusOptions = $derived(columnList().map((c) => ({ value: c.key, label: c.label })));
   const pointOptions = [
     { value: "", label: "— unestimated" },
     ...STORY_POINTS.map((p) => ({ value: String(p), label: String(p) })),
@@ -236,7 +236,7 @@
   const ticket = $derived(card ? displayRef(card) : "");
   const canonical = $derived(card?.ticket_number ?? "");
   const columnLabel = $derived(
-    COLUMNS.find((c) => c.key === card?.column)?.label ?? "",
+    columnList().find((c) => c.key === card?.column)?.label ?? "",
   );
 
   // --- Status → move (dedicated endpoint, immediate) ----------------------

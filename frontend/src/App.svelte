@@ -24,7 +24,7 @@
   import ShortcutsHelp from "./lib/components/ShortcutsHelp.svelte";
   import { DropdownMenu } from "./lib/components/ui";
   import type { MenuItem } from "./lib/components/ui";
-  import { refetch, refetchBacklog, refetchBoards, refetchCycles, refetchEpics, refetchLabels, refetchViews, setQuery } from "./lib/board.svelte";
+  import { refetch, refetchBacklog, refetchBoards, refetchCycles, refetchEpics, refetchColumns, refetchLabels, refetchViews, setQuery } from "./lib/board.svelte";
   import { refetchTokens } from "./lib/tokens.svelte";
   import { refetchWorkspaces } from "./lib/workspaces.svelte";
   import { startNotificationPolling, stopNotificationPolling } from "./lib/notifications.svelte";
@@ -170,6 +170,7 @@
       refetch();
       refetchEpics();
       refetchLabels();
+      refetchColumns();
       refetchViews();
       refetchBacklog();
       refetchCycles();

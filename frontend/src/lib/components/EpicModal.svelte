@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { Trash2, X } from "lucide-svelte";
   import { labelColor } from "../api";
-  import { cardsForEpic, editEpic, epicStore, removeEpic } from "../board.svelte";
+  import { cardsForEpic, categoryOf, editEpic, epicStore, removeEpic } from "../board.svelte";
   import { displayRef } from "../tickets";
   import EpicColorPicker from "./EpicColorPicker.svelte";
   import Modal from "./Modal.svelte";
@@ -18,7 +18,7 @@
   });
 
   const stories = $derived(cardsForEpic(epicId));
-  const doneCount = $derived(stories.filter((s) => s.column === "done").length);
+  const doneCount = $derived(stories.filter((s) => categoryOf(s.column) === "done").length);
   const pct = $derived(stories.length ? Math.round((doneCount / stories.length) * 100) : 0);
   const allDone = $derived(stories.length > 0 && doneCount === stories.length);
 
@@ -137,7 +137,7 @@
             {#if stories.length > 0}
               <ul class="epic-stories">
                 {#each stories as story (story.id)}
-                  <li class:is-done={story.column === "done"}>
+                  <li class:is-done={categoryOf(story.column) === "done"}>
                     <span class="sdot {story.column}" aria-hidden="true"></span>
                     <span class="ticket" title={story.ticket_number}>{displayRef(story)}</span>
                     <span class="stitle">{story.title}</span>

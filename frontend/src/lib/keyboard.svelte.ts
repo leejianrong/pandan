@@ -11,7 +11,7 @@
 // board.svelte.ts, which refetch() — no optimistic UI (BREADBOARD §7).
 
 import { tick } from "svelte";
-import { COLUMNS, cardsFor, moveCard, viewStore } from "./board.svelte";
+import { columnList, cardsFor, moveCard, viewStore } from "./board.svelte";
 import type { Column } from "./api";
 
 export const kbd = $state<{
@@ -59,7 +59,7 @@ function overlayOpen(): boolean {
 // --- focus model --------------------------------------------------------
 // The flat, visual order of cards: column by column, position within column.
 function orderedColumns(): { key: Column; ids: number[] }[] {
-  return COLUMNS.map((c) => ({ key: c.key, ids: cardsFor(c.key).map((k) => k.id) }));
+  return columnList().map((c) => ({ key: c.key, ids: cardsFor(c.key).map((k) => k.id) }));
 }
 
 function locate(
@@ -121,16 +121,16 @@ async function moveCardToAdjacentColumn(dir: number): Promise<void> {
   const here = locate(kbd.focusedCardId);
   if (!here) return;
   const target = here.col + dir;
-  if (target < 0 || target >= COLUMNS.length) return;
+  if (target < 0 || target >= columnList().length) return;
   const id = kbd.focusedCardId!;
-  await moveCard(id, { column: COLUMNS[target].key });
+  await moveCard(id, { column: columnList()[target].key });
   await focusCard(id);
 }
 
 // Start "add card" in the focused card's column, else the first column.
 function startCreate(): void {
   const here = locate(kbd.focusedCardId);
-  kbd.addToColumn = here ? COLUMNS[here.col].key : COLUMNS[0].key;
+  kbd.addToColumn = here ? columnList()[here.col].key : columnList()[0].key;
 }
 
 // The global board key handler. Wired to <svelte:window> in Board.svelte, so it

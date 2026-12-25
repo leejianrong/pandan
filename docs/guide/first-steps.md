@@ -270,3 +270,11 @@ From here:
 - [Using the CLI](cli/index.md) for querying, writing, output formats, and CI.
 - [Agents and MCP](agents/index.md) to give an agent the same access.
 - [The user guide](tutorial/index.md) for the browser.
+
+## Shaping a board's columns
+
+Open the board actions menu (the three dots beside the board name) and choose **Edit columns**. You
+can add, rename, recolour and reorder columns, set a WIP limit, and delete one (its cards move to a
+column you pick). Each column has a category (Todo, Active or Done) that tells the metrics and the
+Definition of Done what it means, so the name is up to you. New boards can start from the Default,
+Scrum or Agentic template.
