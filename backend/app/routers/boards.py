@@ -251,6 +251,8 @@ def create_board(
             default_risk=payload.default_risk.value,
             logo=payload.logo,
             background=payload.background,
+            cuttlefish_url=payload.cuttlefish_url,
+            kaya_url=payload.kaya_url,
         )
         db.add(board)
         try:
@@ -491,6 +493,8 @@ def boards_summary(
             key=b.key,
             lifecycle=b.lifecycle,
             workspace_id=b.workspace_id,
+            cuttlefish_url=b.cuttlefish_url,
+            kaya_url=b.kaya_url,
             counts=counts[b.id],
             blocked=blocked.get(b.id, 0),
             needs_human=needs_human.get(b.id, 0),

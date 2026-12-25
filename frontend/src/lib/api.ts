@@ -322,6 +322,9 @@ export interface Board {
   // Tile styling (PAN-232): an emoji or image URL, and a palette token.
   logo?: string | null;
   background?: string | null;
+  // Links to the project in Cuttlefish and Kaya (PAN-264); null hides the icon.
+  cuttlefish_url?: string | null;
+  kaya_url?: string | null;
   // The board's short ref prefix — the `ENG` in a board-local `ENG-14` (M8 V51,
   // KAN-972). Unique per OWNER, not globally, so this alone does not identify a
   // board across users; `ticket_number` stays the cross-board address. Nothing
@@ -359,6 +362,9 @@ export interface BoardUpdate {
   lifecycle?: BoardLifecycle;
   // Set or clear (null) the board's workspace link. Omitted → unchanged.
   workspace_id?: number | null;
+  // Project links (PAN-264): null clears.
+  cuttlefish_url?: string | null;
+  kaya_url?: string | null;
 }
 
 export interface EpicUpdate {
@@ -675,6 +681,8 @@ export interface BoardSummary {
   key: string;
   lifecycle: BoardLifecycle;
   workspace_id: number | null;
+  cuttlefish_url?: string | null;
+  kaya_url?: string | null;
   counts: Record<string, number>;
   blocked: number;
   needs_human: number;

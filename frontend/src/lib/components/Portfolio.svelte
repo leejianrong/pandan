@@ -119,7 +119,7 @@
   {:else}
     <ul class="portfolio-list">
       {#each visible as b (b.id)}
-        <li>
+        <li class="portfolio-item">
           <button type="button" class="portfolio-row card" data-board-id={b.id} onclick={() => open(b.id)}>
             <span class="portfolio-name">
               <strong>{b.name}</strong>
@@ -143,6 +143,16 @@
               {b.current_cycle ? b.current_cycle.name : "no sprint"} · {ago(b.last_activity_at)}
             </span>
           </button>
+          {#if b.cuttlefish_url || b.kaya_url}
+            <span class="portfolio-links">
+              {#if b.cuttlefish_url}
+                <a href={b.cuttlefish_url} target="_blank" rel="noopener noreferrer" title="Open in Cuttlefish">Cuttlefish</a>
+              {/if}
+              {#if b.kaya_url}
+                <a href={b.kaya_url} target="_blank" rel="noopener noreferrer" title="Open in Kaya">Kaya</a>
+              {/if}
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>

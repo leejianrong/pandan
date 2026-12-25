@@ -2,7 +2,7 @@
   // Board switcher in the top bar (M3 V7): select the active board, and
   // create / rename / delete boards. Selecting a board reloads the board view
   // for it (board.svelte.ts owns the state + server calls).
-  import { Plus, MoreHorizontal, Pencil, Trash2 } from "lucide-svelte";
+  import { Plus, MoreHorizontal, Pencil, Trash2, ExternalLink, NotebookText } from "lucide-svelte";
   import {
     addBoard,
     boardStore,
@@ -30,6 +30,9 @@
   // Definition of Done (PAN-269): one item per line, plus the strict gate.
   let dodText = $state("");
   let dodStrict = $state(false);
+  // Links to the project in Cuttlefish and Kaya (PAN-264); empty clears.
+  let cuttlefishUrl = $state("");
+  let kayaUrl = $state("");
   const lifecycleOptions: SelectOption[] = BOARD_LIFECYCLES.map((v) => ({
     value: v,
     label: v[0].toUpperCase() + v.slice(1),
@@ -86,6 +89,8 @@
     lifecycle = b?.lifecycle ?? "active";
     dodText = (b?.definition_of_done ?? []).map((i) => i.text).join("\n");
     dodStrict = b?.dod_strict ?? false;
+    cuttlefishUrl = b?.cuttlefish_url ?? "";
+    kayaUrl = b?.kaya_url ?? "";
     mode = "renaming";
   }
   function cancel() {
@@ -124,7 +129,7 @@
         await editBoard(b.id, trimmed, workspaceId ? Number(workspaceId) : null, lifecycle, {
           items,
           strict: dodStrict,
-        });
+        }, { cuttlefish: cuttlefishUrl, kaya: kayaUrl });
         cancel();
       } finally {
         busy = false;
@@ -180,6 +185,18 @@
         <label class="dod-strict">
           <input type="checkbox" bind:checked={dodStrict} /> Block moving to Done until checked
         </label>
+        <TextInput
+          type="url"
+          placeholder="Cuttlefish project URL"
+          bind:value={cuttlefishUrl}
+          aria-label="Cuttlefish project URL"
+        />
+        <TextInput
+          type="url"
+          placeholder="Kaya workspace URL"
+          bind:value={kayaUrl}
+          aria-label="Kaya workspace URL"
+        />
       {/if}
       <button type="submit" class="primary" disabled={!name.trim() || busy}>
         {mode === "creating" ? "Create" : "Save"}
@@ -210,6 +227,30 @@
     <button class="icon-btn" title="New board" aria-label="New board" onclick={startCreate}>
       <Plus size={16} />
     </button>
+    {#if activeBoard()?.cuttlefish_url}
+      <a
+        class="icon-btn"
+        href={activeBoard()?.cuttlefish_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open in Cuttlefish"
+        aria-label="Open in Cuttlefish"
+      >
+        <ExternalLink size={16} />
+      </a>
+    {/if}
+    {#if activeBoard()?.kaya_url}
+      <a
+        class="icon-btn"
+        href={activeBoard()?.kaya_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open in Kaya"
+        aria-label="Open in Kaya"
+      >
+        <NotebookText size={16} />
+      </a>
+    {/if}
     {#if activeBoard()}
       <DropdownMenu
         items={boardMenuItems}

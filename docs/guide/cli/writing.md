@@ -205,6 +205,10 @@ A board's tile can carry a **logo** (one emoji, or an http(s) image URL; no uplo
 `pandan board update 5 --logo 🧪 --background sky`. Pass `""` to clear either. A bad value is
 rejected with the list of valid tokens.
 
+Link a project to its Cuttlefish project and Kaya workspace with `--cuttlefish-url` and
+`--kaya-url` (http(s) URLs, `""` clears). The board header and the portfolio row show an icon
+for each link that is set, and hide the rest.
+
 Every board has a **key** — a short prefix like `ENG`, two to ten characters, an uppercase letter
 followed by uppercase letters and digits. Omit `--key` and one is derived from the name, so a create
 never fails on naming. Keys are unique among *your* boards, not globally: another user can hold `ENG`

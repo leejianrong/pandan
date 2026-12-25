@@ -3564,6 +3564,20 @@ button.primary:disabled {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.portfolio-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.portfolio-item .portfolio-row {
+  flex: 1;
+}
+.portfolio-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: var(--type-label-small-size);
+}
 @media (max-width: 720px) {
   .portfolio-filters {
     gap: 0.4rem 1rem;

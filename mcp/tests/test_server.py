@@ -777,6 +777,8 @@ def test_update_board_advertises_every_boardupdate_field():
         "workspace_id",
         "logo",
         "background",
+        "cuttlefish_url",
+        "kaya_url",
     }
 
 
