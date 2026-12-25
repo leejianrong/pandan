@@ -31,7 +31,7 @@ from app.schemas import (
 
 def test_create_minimal_defaults_to_todo():
     card = CardCreate(title="Write docs")
-    assert card.column is ColumnEnum.todo
+    assert card.column == "todo"
     assert card.description is None
     assert card.story_points is None
     # No epic link by default (that the id references an existing epic is checked
@@ -161,9 +161,10 @@ def test_create_rejects_story_points_outside_set(points):
         CardCreate(title="ok", story_points=points)
 
 
-def test_create_rejects_unknown_column():
+def test_create_rejects_an_empty_column_key():
+    # Which keys are valid is per board (ADR 0029): the router checks that, not the schema.
     with pytest.raises(ValidationError):
-        CardCreate(title="ok", column="archived")
+        CardCreate(title="ok", column="")
 
 
 def test_update_allows_none_title_but_not_empty():

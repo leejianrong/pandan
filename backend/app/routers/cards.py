@@ -38,6 +38,7 @@ from ..authz import (
     scope_denied,
     visible_board_ids,
 )
+from ..board_columns import check_wip, require_live_column
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
 from ..card_query import sort_order_by
 from ..db import get_db
@@ -609,7 +610,7 @@ def list_cards(
     board_id: int | None = None,
     ids: str | None = None,
     refs: str | None = None,
-    column: ColumnEnum | None = None,
+    column: str | None = None,
     epic_id: int | None = None,
     cycle_id: int | None = None,
     updated_since: datetime | None = None,
@@ -985,14 +986,16 @@ def _create_card_row(
     label_ids = _validate_labels(db, payload.label_ids, board_id)
     if board_seq is None:
         board_seq = allocate_card_seqs(db, board_id)[0]
-    enforce_move_into(principal, payload.column.value)
+    enforce_move_into(principal, payload.column)
+    require_live_column(db, board_id, payload.column)
+    check_wip(db, board_id, payload.column)  # strict limits refuse; soft ones are move-only
     card = Card(
         board_id=board_id,
         board_seq=board_seq,
         title=payload.title,
         description=payload.description,
-        column=payload.column.value,
-        position=next_position(db, board_id, payload.column.value),
+        column=payload.column,
+        position=next_position(db, board_id, payload.column),
         story_points=payload.story_points,
         assignee=payload.assignee,
         epic_id=payload.epic_id,
@@ -1224,6 +1227,7 @@ def delete_card(
 def move_card(
     card_id: int,
     payload: CardMove,
+    response: Response,
     db: Session = Depends(get_db),
     principal: User = Depends(get_principal),
 ) -> Card:
@@ -1231,8 +1235,13 @@ def move_card(
     authorize_board(db, principal, card.board_id, Access.WRITE)
 
     source_column = card.column
-    target_column = payload.column.value
+    target_column = payload.column
     enforce_move_into(principal, target_column)
+    require_live_column(db, card.board_id, target_column)
+    if source_column != target_column:
+        wip = check_wip(db, card.board_id, target_column)
+        if wip:
+            response.headers["X-WIP-Exceeded"] = wip
     if target_column == ColumnEnum.done.value and source_column != target_column:
         _enforce_definition_of_done(db, card)
 
