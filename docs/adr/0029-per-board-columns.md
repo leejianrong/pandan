@@ -91,8 +91,12 @@ already flags (`blocked`, `needs_human`) and should stay flags. The rest are rea
   burndown and cumulative flow stack by category, with per-column detail where the chart already shows
   columns. The default board must produce numbers identical to today's, pinned by a test that runs both
   the old and the new query on the same fixture. A custom board is checked against a hand count.
-- **Portfolio summary:** `counts` stays a map, now keyed by column key, and gains a per-category
-  rollup so a cross-board view never has to know any board's keys.
+- **Portfolio summary:** `counts` stays a map of `todo` / `in_progress` / `done`, now summed by
+  category (`in_progress` is the `active` category), so a cross-board view never has to know any
+  board's keys and the default board's numbers do not move.
+- **Dispatch (PAN-256):** picks the next ready card from the **last** `todo`-category column by
+  position (Ready on an agentic board) and claims it into the **first** `active` column; a board with
+  no `active` column cannot dispatch (`422`).
 - **Approval rules (ADR 0028):** they store column keys, so they survive a rename. Archiving a column
   named by a rule is refused until the rule is changed.
 

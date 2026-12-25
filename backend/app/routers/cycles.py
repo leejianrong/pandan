@@ -77,6 +77,7 @@ from sqlalchemy.orm import Session
 
 from ..auth_models import User
 from ..authz import Access, authorize_board, get_principal
+from ..board_columns import metric_names
 from ..db import get_db
 from ..metrics import compute_cycle_metrics, move_target
 from ..models import Activity, Card, Cycle, PlanningInterval
@@ -308,8 +309,13 @@ def cycle_metrics_dict(
             Card.cycle_id == cycle.id, Card.deleted_at.is_(None)
         )
     ).all()
+    names = metric_names(db, board_id)
     cards = [
-        {"id": row.id, "story_points": row.story_points, "column": row.column}
+        {
+            "id": row.id,
+            "story_points": row.story_points,
+            "column": names.get(row.column, row.column),
+        }
         for row in card_rows
     ]
 
@@ -333,7 +339,10 @@ def cycle_metrics_dict(
             )
         ).all()
         for entity_id, from_column, to_column, summary, ts in move_rows:
-            if move_target(from_column, to_column, summary) != "done":
+            target = move_target(
+                names.get(from_column, from_column), names.get(to_column, to_column), summary
+            )
+            if target != "done":
                 continue
             if entity_id not in done_times or ts < done_times[entity_id]:
                 done_times[entity_id] = ts

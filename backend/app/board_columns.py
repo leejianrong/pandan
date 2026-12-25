@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from .models import DEFAULT_COLUMNS, BoardColumn, Card
@@ -114,3 +114,41 @@ def check_wip(db: Session, board_id: int, key: str) -> str | None:
             detail=f"column {column.name!r} is at its WIP limit ({count}/{column.wip_limit})",
         )
     return f"{key} {count + 1}/{column.wip_limit}"
+
+
+# --- reading behaviour by category (ADR 0029 §2) -----------------------------------------
+
+
+def column_in(card_cls, category: str):
+    """SQL predicate: ``card_cls`` (``Card`` or an alias) sits in a column of ``category`` on
+    its own board. Archived columns count, so a card left in one still reads right."""
+    return exists().where(
+        BoardColumn.board_id == card_cls.board_id,
+        BoardColumn.key == card_cls.column,
+        BoardColumn.category == category,
+    )
+
+
+def category_of(db: Session, board_id: int, key: str) -> str | None:
+    return db.scalar(
+        select(BoardColumn.category).where(BoardColumn.board_id == board_id, BoardColumn.key == key)
+    )
+
+
+def metric_names(db: Session, board_id: int) -> dict[str, str]:
+    """Every column key of the board (archived too, so history resolves) mapped to the
+    vocabulary the metrics code speaks: ``todo`` / ``in_progress`` (the ``active`` category) /
+    ``done``. The default board maps each key to itself, so its numbers cannot change."""
+    rename = {"todo": "todo", "active": "in_progress", "done": "done"}
+    rows = db.execute(
+        select(BoardColumn.key, BoardColumn.category).where(BoardColumn.board_id == board_id)
+    ).all()
+    return {key: rename[category] for key, category in rows}
+
+
+def first_live(db: Session, board_id: int, category: str, *, last: bool = False) -> str | None:
+    """The key of the first (or ``last``) live column in ``category`` by position."""
+    columns = [c for c in live_columns(db, board_id) if c.category == category]
+    if not columns:
+        return None
+    return (columns[-1] if last else columns[0]).key

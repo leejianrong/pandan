@@ -33,6 +33,7 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .board_columns import category_of, first_live
 from .board_seq import ParsedRef, find_ref
 from .db import SessionLocal
 from .dod import unchecked_dod
@@ -53,7 +54,6 @@ _CI_FAILURE_STATES = frozenset({"failure", "error"})
 # and the board-local ``ENG-42`` (V53, KAN-974). Matched case-insensitively, since
 # branch names are usually lowercased.
 
-DONE_COLUMN = "done"
 PR_LINK_LABEL = "PR"
 
 
@@ -213,7 +213,8 @@ def _post_comment(db: Session, card: Card, body: str) -> None:
 def _advance_to_done(db: Session, card: Card) -> None:
     """Move ``card`` to the ``done`` column (append to its end) and re-sequence the
     source column, mirroring ``routers/cards.py``'s move semantics."""
-    if card.column == DONE_COLUMN:
+    done_column = first_live(db, card.board_id, "done")
+    if done_column is None or category_of(db, card.board_id, card.column) == "done":
         return
     if unchecked_dod(db, card):
         # A strict Definition of Done (PAN-269) holds here too: a merged PR does not
@@ -221,10 +222,10 @@ def _advance_to_done(db: Session, card: Card) -> None:
         logger.info("autosync left card=%s: Definition of Done not met", card.id)
         return
     source_column = card.column
-    card.column = DONE_COLUMN
+    card.column = done_column
     # next_position counts the target column's current rows; the pending column
     # change isn't flushed yet (autoflush is off), so this is the correct end index.
-    card.position = next_position(db, card.board_id, DONE_COLUMN)
+    card.position = next_position(db, card.board_id, done_column)
     db.flush()
     renumber_column(db, card.board_id, source_column)
     logger.info("autosync advanced card=%s to done", card.id)

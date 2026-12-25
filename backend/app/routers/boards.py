@@ -48,7 +48,7 @@ from sqlalchemy.orm import Session, aliased
 from ..activity import record_activity
 from ..auth_models import User
 from ..authz import Access, authorize_board, enforce_move_into, get_principal, visible_board_ids
-from ..board_columns import seed_default_columns
+from ..board_columns import first_live, metric_names, seed_default_columns
 from ..board_keys import allocate_board_key
 from ..board_seq import card_ref
 from ..db import get_db
@@ -57,6 +57,7 @@ from ..models import (
     VALID_COLUMNS,
     Activity,
     Board,
+    BoardColumn,
     BoardMember,
     Card,
     CardDependency,
@@ -77,7 +78,6 @@ from ..schemas import (
     BoardSummaryCycle,
     BoardUpdate,
     CardRead,
-    ColumnEnum,
     DispatchRequest,
     HealthSignal,
     PriorityEnum,
@@ -324,12 +324,23 @@ def boards_summary(
     counts: dict[int, dict[str, int]] = {
         b.id: {column: 0 for column in VALID_COLUMNS} for b in boards
     }
+    # Counts are per *category*, under the legacy names (todo / in_progress for active / done),
+    # so the portfolio reads the same on every board whatever its columns are called (ADR 0029).
+    legacy = {"todo": "todo", "active": "in_progress", "done": "done"}
+    category_of_key = {
+        (board_id, key): legacy[category]
+        for board_id, key, category in db.execute(
+            select(BoardColumn.board_id, BoardColumn.key, BoardColumn.category).where(
+                BoardColumn.board_id.in_(ids)
+            )
+        )
+    }
     for board_id, column, n in db.execute(
         select(Card.board_id, Card.column, func.count()).where(*live).group_by(
             Card.board_id, Card.column
         )
     ):
-        counts[board_id][column] = n
+        counts[board_id][category_of_key.get((board_id, column), column)] += n
 
     needs_human: dict[int, int] = dict(
         db.execute(
@@ -778,7 +789,13 @@ def dispatch_card(
     """
     authorize_board(db, principal, board_id, Access.WRITE)
     # Dispatch claims into in_progress, which is a move (ADR 0027 `move_into`).
-    enforce_move_into(principal, ColumnEnum.in_progress.value)
+    active_column = first_live(db, board_id, "active")
+    if active_column is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="this board has no column in the 'active' category to dispatch into",
+        )
+    enforce_move_into(principal, active_column)
     req = payload or DispatchRequest()
     card = select_next_ready_card(
         db,
@@ -796,9 +813,9 @@ def dispatch_card(
     # Append to the end of in_progress. Computed before mutating card.column; with
     # autoflush off the count sees the DB (card still in todo), so it excludes this
     # very card and lands it cleanly at the end (mirrors move_card).
-    new_position = next_position(db, board_id, ColumnEnum.in_progress.value)
+    new_position = next_position(db, board_id, active_column)
     card.assignee = assignee
-    card.column = ColumnEnum.in_progress.value
+    card.column = active_column
     card.position = new_position
     # Flush so the moved card's new column is visible to the source renumber query.
     db.flush()
@@ -815,7 +832,7 @@ def dispatch_card(
         # Structured transition for metrics (KAN-260): a dispatch always claims a
         # todo card into in_progress.
         from_column=source_column,
-        to_column=ColumnEnum.in_progress.value,
+        to_column=active_column,
     )
     # One transaction: the SELECT ... FOR UPDATE SKIP LOCKED row lock is held right
     # through here and released on commit, so the claim is atomic + fleet-safe.
@@ -907,10 +924,18 @@ def board_metrics(
             Activity.action == "moved",
         )
     ).all()
+    # Resolve column keys to categories first (ADR 0029): a move between two columns of the
+    # same category is then a reorder, and a custom column counts as what it is, not by name.
+    names = metric_names(db, board_id)
     transitions = [
         (entity_id, target, ts)
         for entity_id, from_column, to_column, summary, ts in move_rows
-        if (target := move_target(from_column, to_column, summary)) is not None
+        if (
+            target := move_target(
+                names.get(from_column, from_column), names.get(to_column, to_column), summary
+            )
+        )
+        is not None
     ]
 
     # Current card state (all rows, incl. soft-deleted, for assignee lookup; the
@@ -938,7 +963,7 @@ def board_metrics(
             "id": row.id,
             "ticket_number": row.ticket_number,
             "ref": card_ref(board_key, row.board_seq) if board_key else None,
-            "column": row.column,
+            "column": names.get(row.column, row.column),
             "assignee": row.assignee,
             # Observed throughput by assignee class (M8 V60, KAN-981) needs the
             # story points of each done-in-period card.

@@ -17,7 +17,7 @@ from sqlalchemy import Case, case, func, select
 from sqlalchemy.orm import Session
 
 from .models import Card, CardLabel
-from .schemas import ColumnEnum, PriorityEnum
+from .schemas import PriorityEnum
 
 # Priority → sort rank (M5 V12, KAN-245). Higher rank = dispatched first, so an
 # ``urgent`` card outranks a ``low`` one regardless of position. Kept as a plain
@@ -75,13 +75,20 @@ def select_next_ready_card(
     # module for the ordering helpers, so it can't be imported at module top. The
     # blocked predicate is reused (not duplicated) so "ready" here is exactly the
     # ``blocked=false`` set there.
+    from .board_columns import first_live
     from .routers.cards import _blocked_predicate
+
+    # The last 'todo'-category column by position: the one next to the work, i.e. Ready on an
+    # agentic board (ADR 0029 §8). One column on the default board.
+    ready_column = first_live(db, board_id, "todo", last=True)
+    if ready_column is None:
+        return None
 
     query = (
         select(Card)
         .where(
             Card.board_id == board_id,
-            Card.column == ColumnEnum.todo.value,
+            Card.column == ready_column,
             Card.deleted_at.is_(None),
             ~_blocked_predicate(),
         )
