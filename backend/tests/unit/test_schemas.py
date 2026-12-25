@@ -31,7 +31,7 @@ from app.schemas import (
 
 def test_create_minimal_defaults_to_todo():
     card = CardCreate(title="Write docs")
-    assert card.column == "todo"
+    assert card.column is None  # the router picks the first todo column
     assert card.description is None
     assert card.story_points is None
     # No epic link by default (that the id references an existing epic is checked

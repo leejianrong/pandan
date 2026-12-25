@@ -319,11 +319,13 @@ class PandanClient:
         background: str | None = None,
         cuttlefish_url: str | None = None,
         kaya_url: str | None = None,
+        template: str | None = None,
     ) -> dict[str, Any]:
         """Create a board owned by the caller's user.
 
         ``logo`` (an emoji or an http(s) image URL) and ``background`` (a palette token)
-        style its tile (PAN-232); a bad value is a 422.
+        style its tile (PAN-232); a bad value is a 422. ``template`` (PAN-255) picks its
+        columns: ``default`` (todo / in_progress / done), ``scrum`` or ``agentic``.
 
         ``key`` (V51, KAN-972) is the board's short ref prefix — the ``ENG`` in
         ``ENG-14`` — and is **optional on purpose**: omit it and the server derives
@@ -345,6 +347,7 @@ class PandanClient:
                 "background": background,
                 "cuttlefish_url": cuttlefish_url,
                 "kaya_url": kaya_url,
+                "template": template,
             }
         )
         return self._request("POST", "/boards", json=payload).json()

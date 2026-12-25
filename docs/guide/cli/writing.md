@@ -398,3 +398,9 @@ pandan move KAN-12 review
 A board keeps 2 to 12 columns, with at least one `todo` and one `done`. Deleting archives the column;
 if it holds cards, `--move-to` says where they go. A column over its WIP limit warns on a move, or
 refuses it when `--wip-strict` is set.
+
+A new board starts from a **template**: `pandan board create "Ops" --template agentic`.
+`default` is Todo, In Progress, Done. `scrum` is Backlog, Todo, In Progress, In Review, Done.
+`agentic` is Backlog, Refining, Ready, In Progress, Verification, Done. Blocked and needs-human are
+flags on a card, not columns. A card created without a column goes to the board's first `todo`
+column.

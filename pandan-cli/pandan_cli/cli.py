@@ -2917,7 +2917,7 @@ def _cmd_board_create(client: PandanClient, config: Config, args: argparse.Names
     return client.create_board(
         args.name, key=args.key, workspace_id=args.workspace, lifecycle=args.lifecycle,
         logo=args.logo, background=args.background,
-        cuttlefish_url=args.cuttlefish_url, kaya_url=args.kaya_url,
+        cuttlefish_url=args.cuttlefish_url, kaya_url=args.kaya_url, template=args.template,
     )
 
 
@@ -3194,6 +3194,7 @@ def _cmd_label_delete(client: PandanClient, config: Config, args: argparse.Names
 # ``--color ""`` clears a colour, since an argparse flag cannot say "null".
 
 COLUMN_CATEGORIES = ("todo", "active", "done")
+BOARD_TEMPLATES = ("default", "scrum", "agentic")
 
 
 def _cmd_column_list(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
@@ -4629,6 +4630,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_board_create.add_argument(
         "--kaya-url", dest="kaya_url",
         help="link to the project's Kaya workspace (http(s) URL; \"\" clears it)",
+    )
+    p_board_create.add_argument(
+        "--template", choices=BOARD_TEMPLATES,
+        help="the board's columns: default (Todo/In Progress/Done), scrum or agentic",
     )
     p_board_create.set_defaults(
         func=_cmd_board_create, noun="board", hints=_HINTS["board create"]

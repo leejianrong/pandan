@@ -31,6 +31,7 @@ import {
   removeLink,
   updateBoard,
   type BoardLifecycle,
+  type BoardTemplate,
   updateCard,
   markCriterion,
   checkDod,
@@ -130,8 +131,14 @@ export async function addBoard(
   name: string,
   workspaceId?: number | null,
   lifecycle?: BoardLifecycle,
+  template?: BoardTemplate,
 ): Promise<void> {
-  const created = await createBoard({ name, workspace_id: workspaceId ?? undefined, lifecycle });
+  const created = await createBoard({
+    name,
+    workspace_id: workspaceId ?? undefined,
+    lifecycle,
+    template,
+  });
   await refetchBoards();
   await setActiveBoard(created.id); // creating a board switches to it
 }

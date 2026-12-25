@@ -257,7 +257,7 @@ def create_board(
         )
         db.add(board)
         db.flush()
-        seed_default_columns(db, board.id)
+        seed_default_columns(db, board.id, payload.template)
         try:
             db.commit()
         except IntegrityError:

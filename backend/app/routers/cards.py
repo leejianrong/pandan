@@ -38,7 +38,13 @@ from ..authz import (
     scope_denied,
     visible_board_ids,
 )
-from ..board_columns import category_of, check_wip, column_in, require_live_column
+from ..board_columns import (
+    category_of,
+    check_wip,
+    column_in,
+    first_live,
+    require_live_column,
+)
 from ..board_seq import allocate_card_seqs, card_ref, parse_ref
 from ..card_query import sort_order_by
 from ..db import get_db
@@ -997,16 +1003,17 @@ def _create_card_row(
     label_ids = _validate_labels(db, payload.label_ids, board_id)
     if board_seq is None:
         board_seq = allocate_card_seqs(db, board_id)[0]
-    enforce_move_into(principal, payload.column)
-    require_live_column(db, board_id, payload.column)
-    check_wip(db, board_id, payload.column)  # strict limits refuse; soft ones are move-only
+    column = payload.column or first_live(db, board_id, "todo")
+    enforce_move_into(principal, column)
+    require_live_column(db, board_id, column)
+    check_wip(db, board_id, column)  # strict limits refuse; soft ones are move-only
     card = Card(
         board_id=board_id,
         board_seq=board_seq,
         title=payload.title,
         description=payload.description,
-        column=payload.column,
-        position=next_position(db, board_id, payload.column),
+        column=column,
+        position=next_position(db, board_id, column),
         story_points=payload.story_points,
         assignee=payload.assignee,
         epic_id=payload.epic_id,
