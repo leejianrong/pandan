@@ -99,9 +99,10 @@ already flags (`blocked`, `needs_human`) and should stay flags. The rest are rea
 
 PAN-250 table and migration; PAN-251 column API; PAN-252 move validation and WIP; PAN-253 CLI and MCP
 (with the ADR 0019 amendment); PAN-254 SPA editor; PAN-255 templates; PAN-256 category-based metrics.
-Each lands as its own PR in that order, and PAN-250 lands alone. Until PAN-256 lands, the metrics still
-read the default names, which is correct because no board can have custom columns reachable by a user
-before PAN-251 ships and the metric rewrite is merged before the editor (PAN-254) is exposed.
+Each lands as its own PR, and PAN-250 lands alone. The listed order has one trap: PAN-251 makes custom
+columns creatable while the metrics still read the three default names, so a custom board's numbers would
+be wrong in between. Therefore **PAN-256 is built right after PAN-252, before PAN-253 to PAN-255**, so the
+CLI, MCP and SPA never expose columns whose metrics are unreliable. The cards keep their numbers.
 
 ## Consequences
 
