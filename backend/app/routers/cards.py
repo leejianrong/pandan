@@ -789,7 +789,7 @@ def list_cards(
             selector_predicates.append(Card.board_seq.in_(selector_local_seqs))
         query = query.where(or_(*selector_predicates))
     if column is not None:
-        query = query.where(Card.column == column.value)
+        query = query.where(Card.column == column)
     if epic_id is not None:
         query = query.where(Card.epic_id == epic_id)
     if cycle_id is not None:
