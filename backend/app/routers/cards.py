@@ -24,7 +24,7 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import and_, case, func, or_, select, tuple_
+from sqlalchemy import and_, case, exists, func, or_, select, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from .. import outbound
@@ -45,6 +45,7 @@ from ..db import get_db
 from ..dod import unchecked_dod
 from ..models import (
     Board,
+    BoardColumn,
     Card,
     CardComment,
     CardDependency,
@@ -789,6 +790,12 @@ def list_cards(
             selector_predicates.append(Card.board_seq.in_(selector_local_seqs))
         query = query.where(or_(*selector_predicates))
     if column is not None:
+        # Keys are per board, so an unknown one is only knowable as "no board has it".
+        if not db.scalar(select(exists().where(BoardColumn.key == column))):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"no board has a column {column!r}",
+            )
         query = query.where(Card.column == column)
     if epic_id is not None:
         query = query.where(Card.epic_id == epic_id)
