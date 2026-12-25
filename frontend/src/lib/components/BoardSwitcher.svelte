@@ -13,7 +13,7 @@
   } from "../board.svelte";
   import { DropdownMenu, Select, TextInput } from "./ui";
   import type { MenuItem, SelectOption } from "./ui";
-  import { BOARD_LIFECYCLES, type BoardLifecycle } from "../api";
+  import { BOARD_LIFECYCLES, type BoardLifecycle, type BoardTemplate } from "../api";
   import { workspaceStore } from "../workspaces.svelte";
 
   import type { Board, Role } from "../api";
@@ -37,6 +37,13 @@
     value: v,
     label: v[0].toUpperCase() + v.slice(1),
   }));
+  // The columns a new board starts with (PAN-255); only offered when creating.
+  let template = $state<BoardTemplate>("default");
+  const templateOptions: SelectOption[] = [
+    { value: "default", label: "Todo / In Progress / Done" },
+    { value: "scrum", label: "Scrum: Backlog … In Review … Done" },
+    { value: "agentic", label: "Agentic: Ready … Verification … Done" },
+  ];
   let busy = $state(false);
 
   const workspaceOptions = $derived<SelectOption[]>([
@@ -80,6 +87,7 @@
     name = "";
     workspaceId = "";
     lifecycle = "active";
+    template = "default";
     mode = "creating";
   }
   function startRename() {
@@ -106,7 +114,7 @@
       if (!trimmed) return;
       busy = true;
       try {
-        await addBoard(trimmed, workspaceId ? Number(workspaceId) : null, lifecycle);
+        await addBoard(trimmed, workspaceId ? Number(workspaceId) : null, lifecycle, template);
         cancel();
       } finally {
         busy = false;
@@ -174,6 +182,11 @@
       <div class="board-workspace-select">
         <Select aria-label="Lifecycle" bind:value={lifecycle} options={lifecycleOptions} />
       </div>
+      {#if mode === "creating"}
+        <div class="board-workspace-select">
+          <Select aria-label="Board template" bind:value={template} options={templateOptions} />
+        </div>
+      {/if}
       {#if mode === "renaming"}
         <textarea
           class="dod-edit"

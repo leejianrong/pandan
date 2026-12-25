@@ -265,8 +265,13 @@ def create_board(
     background: str | None = None,
     cuttlefish_url: str | None = None,
     kaya_url: str | None = None,
+    template: str | None = None,
 ) -> dict[str, Any]:
     """Create a new board owned by you; returns it (including its id and key).
+
+    ``template`` picks the board's columns: ``default`` (Todo, In Progress, Done), ``scrum``
+    (Backlog, Todo, In Progress, In Review, Done) or ``agentic`` (Backlog, Refining, Ready,
+    In Progress, Verification, Done). Blocked and needs-human are flags, not columns.
 
     ``cuttlefish_url`` / ``kaya_url`` link the project to its Cuttlefish project and Kaya
     workspace (http(s) URLs).
@@ -289,6 +294,7 @@ def create_board(
     return _client_instance().create_board(
         name, key=key, workspace_id=workspace_id, lifecycle=lifecycle,
         logo=logo, background=background, cuttlefish_url=cuttlefish_url, kaya_url=kaya_url,
+        template=template,
     )
 
 

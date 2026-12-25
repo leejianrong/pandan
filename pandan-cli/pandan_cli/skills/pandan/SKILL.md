@@ -266,7 +266,8 @@ MCP `create_board`/`update_board` take `logo`, `background`.
 Columns are per board: `pandan column list|create|update|move|delete` (create needs `--category
 todo|active|done`; delete needs `--move-to KEY --yes` when it holds cards). A card's `column` is a column
 key, so `pandan move KAN-7 <key>` and `create --column <key>` take any live key of that board. MCP twins:
-`list_columns`, `set_columns` (replaces the whole ordered set).
+`list_columns`, `set_columns` (replaces the whole ordered set). `board create --template
+default|scrum|agentic` picks the starting columns (MCP `create_board(template=)`).
 Project links: `board create/update --cuttlefish-url <url> --kaya-url <url>` (`""` clears); MCP args too.
 
 ## Command surface

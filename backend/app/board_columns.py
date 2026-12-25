@@ -8,13 +8,14 @@ from fastapi import HTTPException, status
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
-from .models import DEFAULT_COLUMNS, BoardColumn, Card
+from .models import BOARD_TEMPLATES, BoardColumn, Card
 from .schemas import MAX_BOARD_COLUMNS, MIN_BOARD_COLUMNS
 
 
-def seed_default_columns(db: Session, board_id: int) -> None:
-    """Give a new board the default three columns: the same keys cards have always used."""
-    for position, (key, name, category) in enumerate(DEFAULT_COLUMNS):
+def seed_default_columns(db: Session, board_id: int, template: str = "default") -> None:
+    """Give a new board its columns from a template (the default three: the same keys cards
+    have always used)."""
+    for position, (key, name, category) in enumerate(BOARD_TEMPLATES[template]):
         db.add(
             BoardColumn(
                 board_id=board_id, key=key, name=name, category=category, position=position

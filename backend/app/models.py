@@ -424,6 +424,31 @@ class Epic(Base):
 
 
 COLUMN_CATEGORIES = ("todo", "active", "done")
+# Board templates (PAN-255, ADR 0029 §9): (key, name, category). Every template keeps the
+# keys todo / in_progress / done when it has a column for them, so the legacy names stay
+# meaningful; Blocked and Needs-PO are flags, never columns.
+BOARD_TEMPLATES = {
+    "default": (
+        ("todo", "Todo", "todo"),
+        ("in_progress", "In Progress", "active"),
+        ("done", "Done", "done"),
+    ),
+    "scrum": (
+        ("backlog", "Backlog", "todo"),
+        ("todo", "Todo", "todo"),
+        ("in_progress", "In Progress", "active"),
+        ("in_review", "In Review", "active"),
+        ("done", "Done", "done"),
+    ),
+    "agentic": (
+        ("backlog", "Backlog", "todo"),
+        ("refining", "Refining", "todo"),
+        ("ready", "Ready", "todo"),
+        ("in_progress", "In Progress", "active"),
+        ("verification", "Verification", "active"),
+        ("done", "Done", "done"),
+    ),
+}
 # What every board starts with, and what the migration seeded for existing boards (ADR 0029).
 DEFAULT_COLUMNS = (
     ("todo", "Todo", "todo"),

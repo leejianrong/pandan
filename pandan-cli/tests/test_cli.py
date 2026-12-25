@@ -2019,7 +2019,7 @@ def test_board_create_passes_name(monkeypatch, env):
     assert fake.calls == [
         ("create_board", {"name": "Roadmap", "key": None, "workspace_id": None,
                          "lifecycle": None, "logo": None, "background": None,
-"cuttlefish_url": None, "kaya_url": None})
+"cuttlefish_url": None, "kaya_url": None, "template": None})
     ]
 
 
@@ -2033,7 +2033,7 @@ def test_board_create_passes_an_explicit_key(monkeypatch, env):
             "create_board",
             {"name": "Engineering", "key": "ENG", "workspace_id": None, "lifecycle": None,
              "logo": None, "background": None,
-"cuttlefish_url": None, "kaya_url": None},
+"cuttlefish_url": None, "kaya_url": None, "template": None},
         )
     ]
 
@@ -2046,7 +2046,7 @@ def test_board_create_passes_an_explicit_workspace(monkeypatch, env):
     assert fake.calls == [
         ("create_board", {"name": "Roadmap", "key": None, "workspace_id": 9,
                          "lifecycle": None, "logo": None, "background": None,
-"cuttlefish_url": None, "kaya_url": None})
+"cuttlefish_url": None, "kaya_url": None, "template": None})
     ]
 
 

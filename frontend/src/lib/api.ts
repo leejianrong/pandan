@@ -351,7 +351,11 @@ export interface BoardCreate {
   // Optional: link the new board to a workspace the caller is a member of (403 if
   // not). Omitted → NULL, a personal board (today's unchanged default).
   workspace_id?: number | null;
+  // Which columns the board starts with (PAN-255); omitted → default.
+  template?: BoardTemplate;
 }
+
+export type BoardTemplate = "default" | "scrum" | "agentic";
 
 export interface BoardUpdate {
   name?: string;

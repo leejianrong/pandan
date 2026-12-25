@@ -214,7 +214,8 @@ class CardCreate(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=MAX_TITLE_LEN)]
     description: Annotated[str | None, Field(max_length=MAX_DESCRIPTION_LEN)] = None
     # A ``board_column.key`` of the card's board (ADR 0029); the router checks it is live.
-    column: Annotated[str, Field(min_length=1, max_length=32)] = "todo"
+    # Omitted: the board's first ``todo``-category column (``todo`` on the default board).
+    column: Annotated[str | None, Field(min_length=1, max_length=32)] = None
     story_points: int | None = None
     assignee: Annotated[str | None, Field(max_length=MAX_ASSIGNEE_LEN)] = None
     # Optional parent epic. That the id references an existing epic is checked in
@@ -981,6 +982,8 @@ class BoardCreate(BaseModel):
     lifecycle: BoardLifecycle = BoardLifecycle.active
     default_risk: RiskEnum = RiskEnum.normal
     workspace_id: int | None = None
+    # PAN-255: which columns the board starts with. ``default`` is today's three.
+    template: Literal["default", "scrum", "agentic"] = "default"
     logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
     background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
     cuttlefish_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
