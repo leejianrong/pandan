@@ -263,8 +263,13 @@ def create_board(
     lifecycle: str | None = None,
     logo: str | None = None,
     background: str | None = None,
+    cuttlefish_url: str | None = None,
+    kaya_url: str | None = None,
 ) -> dict[str, Any]:
     """Create a new board owned by you; returns it (including its id and key).
+
+    ``cuttlefish_url`` / ``kaya_url`` link the project to its Cuttlefish project and Kaya
+    workspace (http(s) URLs).
 
     ``logo`` (one emoji, or an http(s) image URL) and ``background`` (a palette token:
     sky, blue, ...) style its tile; a bad value is a 422 that lists the tokens.
@@ -283,7 +288,7 @@ def create_board(
     ``active`` (default), ``maintenance``, ``incubating``, ``paused`` or ``archived``."""
     return _client_instance().create_board(
         name, key=key, workspace_id=workspace_id, lifecycle=lifecycle,
-        logo=logo, background=background,
+        logo=logo, background=background, cuttlefish_url=cuttlefish_url, kaya_url=kaya_url,
     )
 
 
@@ -311,8 +316,12 @@ def update_board(
     workspace_id: int | None = None,
     logo: str | None = None,
     background: str | None = None,
+    cuttlefish_url: str | None = None,
+    kaya_url: str | None = None,
 ) -> dict[str, Any]:
     """Update a board's settings (only the arguments you pass are changed): ``name``;
+    ``cuttlefish_url`` / ``kaya_url`` (http(s) links to the project's Cuttlefish project and
+    Kaya workspace; ``""`` clears);
     ``logo`` (one emoji or an http(s) image URL) and ``background`` (a palette token) style
     its tile — pass ``""`` to clear one;
     ``lifecycle`` (``active``/``maintenance``/``incubating``/``paused``/``archived``);
@@ -350,6 +359,8 @@ def update_board(
         workspace_id=workspace_id,
         logo=logo,
         background=background,
+        cuttlefish_url=cuttlefish_url,
+        kaya_url=kaya_url,
     )
 
 

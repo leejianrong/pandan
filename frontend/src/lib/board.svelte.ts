@@ -142,12 +142,16 @@ export async function editBoard(
   workspaceId?: number | null,
   lifecycle?: BoardLifecycle,
   dod?: { items: { id?: number; text: string }[]; strict: boolean },
+  links?: { cuttlefish: string; kaya: string },
 ): Promise<void> {
   await updateBoard(id, {
     name,
     workspace_id: workspaceId,
     lifecycle,
     ...(dod ? { definition_of_done: dod.items, dod_strict: dod.strict } : {}),
+    ...(links
+      ? { cuttlefish_url: links.cuttlefish.trim() || null, kaya_url: links.kaya.trim() || null }
+      : {}),
   });
   await refetchBoards();
 }

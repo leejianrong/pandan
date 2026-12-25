@@ -943,6 +943,13 @@ def _validate_board_logo(v: str | None) -> str | None:
     raise ValueError("must be a single emoji or an http(s) image URL")
 
 
+def _validate_project_url(v: str | None) -> str | None:
+    """A project link is an http(s) URL with no whitespace (PAN-264)."""
+    if v is not None and not re.fullmatch(r"https?://[^\s]+", v):
+        raise ValueError("must be an http(s) URL")
+    return v
+
+
 def _validate_board_background(v: str | None) -> str | None:
     if v is not None and not is_board_background(v):
         raise ValueError(board_background_error())
@@ -975,6 +982,13 @@ class BoardCreate(BaseModel):
     workspace_id: int | None = None
     logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
     background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+    cuttlefish_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
+    kaya_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
+
+    @field_validator("cuttlefish_url", "kaya_url")
+    @classmethod
+    def project_url_ok(cls, v: str | None) -> str | None:
+        return _validate_project_url(v)
 
     @field_validator("logo")
     @classmethod
@@ -1036,6 +1050,13 @@ class BoardUpdate(BaseModel):
     # PAN-232: ``null`` clears (a tile may go back to unstyled), unlike lifecycle.
     logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
     background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+    cuttlefish_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
+    kaya_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
+
+    @field_validator("cuttlefish_url", "kaya_url")
+    @classmethod
+    def project_url_ok(cls, v: str | None) -> str | None:
+        return _validate_project_url(v)
 
     @field_validator("logo")
     @classmethod
@@ -1119,6 +1140,8 @@ class BoardSummary(BaseModel):
     key: str
     lifecycle: BoardLifecycle
     workspace_id: int | None = None
+    cuttlefish_url: str | None = None
+    kaya_url: str | None = None
     # Live (not trashed) cards per column; every column is present, zero or not.
     counts: dict[str, int]
     # Open cards held up by an open blocker, and cards flagged for a human.
@@ -1153,6 +1176,9 @@ class BoardRead(BaseModel):
     # PAN-232: tile styling — an emoji or image URL, and a palette token.
     logo: str | None = None
     background: str | None = None
+    # PAN-264: links to the project in Cuttlefish and Kaya.
+    cuttlefish_url: str | None = None
+    kaya_url: str | None = None
     # PAN-269: the board's Definition of Done and whether it gates moving to done.
     definition_of_done: list[DodItem] = []
     dod_strict: bool = False

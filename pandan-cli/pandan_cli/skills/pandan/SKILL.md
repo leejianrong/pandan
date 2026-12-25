@@ -263,6 +263,7 @@ active|maintenance|incubating|paused|archived`. MCP twins: `add_link(kind=)`, `a
 dod_strict)`, `portfolio`, `needs_you`.
 Tile style: `board create/update --logo <emoji|https URL> --background <palette token>` (`""` clears);
 MCP `create_board`/`update_board` take `logo`, `background`.
+Project links: `board create/update --cuttlefish-url <url> --kaya-url <url>` (`""` clears); MCP args too.
 
 ## Command surface
 

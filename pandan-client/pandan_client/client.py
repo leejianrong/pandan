@@ -317,6 +317,8 @@ class PandanClient:
         lifecycle: str | None = None,
         logo: str | None = None,
         background: str | None = None,
+        cuttlefish_url: str | None = None,
+        kaya_url: str | None = None,
     ) -> dict[str, Any]:
         """Create a board owned by the caller's user.
 
@@ -341,6 +343,8 @@ class PandanClient:
                 "lifecycle": lifecycle,
                 "logo": logo,
                 "background": background,
+                "cuttlefish_url": cuttlefish_url,
+                "kaya_url": kaya_url,
             }
         )
         return self._request("POST", "/boards", json=payload).json()
@@ -363,11 +367,14 @@ class PandanClient:
         workspace_id: int | None = None,
         logo: str | None = None,
         background: str | None = None,
+        cuttlefish_url: str | None = None,
+        kaya_url: str | None = None,
     ) -> dict[str, Any]:
         """PATCH a board's settings — only the arguments you pass are sent.
 
         ``logo``/``background`` (PAN-232) style the tile; pass ``""`` to clear one
-        (sent as an explicit ``null``).
+        (sent as an explicit ``null``). ``cuttlefish_url``/``kaya_url`` (PAN-264) link the
+        project to its Cuttlefish project and Kaya workspace; ``""`` clears them too.
 
         ``name`` renames it; ``key`` changes its board-local ref prefix (V51 — 422 if
         malformed or reserved, 409 if another of your boards already uses it, and
@@ -401,9 +408,11 @@ class PandanClient:
                 "workspace_id": workspace_id,
                 "logo": logo,
                 "background": background,
+                "cuttlefish_url": cuttlefish_url,
+                "kaya_url": kaya_url,
             }
         )
-        for style in ("logo", "background"):
+        for style in ("logo", "background", "cuttlefish_url", "kaya_url"):
             if payload.get(style) == "":
                 payload[style] = None
         return self._request("PATCH", f"/boards/{board_id}", json=payload).json()

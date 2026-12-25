@@ -131,6 +131,9 @@ class Board(Base):
     # (``app.palette.LABEL_PALETTE``). Both nullable; no uploads.
     logo: Mapped[str | None] = mapped_column(String(500), nullable=True)
     background: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Where this project lives in the sibling apps (PAN-264): http(s) URLs, both nullable.
+    cuttlefish_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    kaya_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     # FK → user.id (a UUID). ON DELETE SET NULL: deleting a user unclaims their
     # boards rather than cascading away the boards + all their cards.
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
