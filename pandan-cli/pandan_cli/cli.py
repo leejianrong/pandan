@@ -662,6 +662,8 @@ def _humanize(
         )
     if envelope == "labels":  # list_labels
         return "\n".join(_label_line(la) for la in rows) if rows else "(no labels)"
+    if envelope == "columns":  # list_columns / set_columns
+        return "\n".join(_column_line(c) for c in rows) if rows else "(no columns)"
     if envelope == "views":  # list_views
         return "\n".join(_view_line(v) for v in rows) if rows else "(no views)"
     if envelope == "templates":  # list_templates
@@ -1092,6 +1094,13 @@ def _me_line(principal: dict[str, Any]) -> str:
     return "\t".join(cols)
 
 
+def _column_line(c: dict[str, Any]) -> str:
+    limit = c.get("wip_limit")
+    wip = f"\twip={limit}{'!' if c.get('wip_strict') else ''}" if limit else ""
+    cells = (c.get("key"), c.get("name"), c.get("category"), f"{c.get('card_count', 0)} cards")
+    return "\t".join(str(x) for x in cells) + wip
+
+
 def _label_line(label: dict[str, Any]) -> str:
     """One concise line for a label: id, name, color (tab-separated)."""
     return "\t".join(
@@ -1502,6 +1511,7 @@ _LIST_ENVELOPES = (
     "needs_you",
     "epics",
     "labels",
+    "columns",
     "views",
     "templates",
     "cycles",
@@ -1535,6 +1545,7 @@ _ROW_NOUN = {
     "needs_you": "item",
     "epics": "epic",
     "labels": "label",
+    "columns": "column",
     "views": "view",
     "templates": "template",
     "cycles": "cycle",
@@ -1687,6 +1698,7 @@ _SUMMARY_NOUN: dict[str, tuple[str, str]] = {
     "needs_you": ("item waiting on you", "items waiting on you"),
     "epics": ("epic", "epics"),
     "labels": ("label", "labels"),
+    "columns": ("column", "columns"),
     "views": ("view", "views"),
     "templates": ("template", "templates"),
     "cycles": ("cycle", "cycles"),
@@ -3177,6 +3189,70 @@ def _cmd_label_delete(client: PandanClient, config: Config, args: argparse.Names
     return client.delete_label(args.label_id)
 
 
+# --- column handlers (ADR 0029, PAN-253) ------------------------------------------------
+# Columns are per board; the owner edits them. ``--wip-limit 0`` clears a limit and
+# ``--color ""`` clears a colour, since an argparse flag cannot say "null".
+
+COLUMN_CATEGORIES = ("todo", "active", "done")
+
+
+def _cmd_column_list(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    board = _resolve_board(args.board, config, client)
+    return client.list_columns(board, archived=args.archived)
+
+
+def _cmd_column_create(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    board = _resolve_board(args.board, config, client)
+    fields: dict[str, Any] = {"name": args.name, "category": args.category}
+    if args.key:
+        fields["key"] = args.key
+    if args.color:
+        fields["color"] = args.color
+    if args.wip_limit:
+        fields["wip_limit"] = args.wip_limit
+    if args.wip_strict:
+        fields["wip_strict"] = True
+    return client.create_column(board, fields)
+
+
+def _cmd_column_update(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    board = _resolve_board(args.board, config, client)
+    fields: dict[str, Any] = {}
+    if args.name is not None:
+        fields["name"] = args.name
+    if args.category is not None:
+        fields["category"] = args.category
+    if args.color is not None:
+        fields["color"] = args.color or None
+    if args.wip_limit is not None:
+        fields["wip_limit"] = args.wip_limit or None
+    if args.wip_strict is not None:
+        fields["wip_strict"] = args.wip_strict
+    if not fields:
+        raise CliError(
+            "nothing to update; pass --name, --category, --color, --wip-limit or --wip-strict",
+            code="nothing_to_update",
+            arg="--name/--category/--color/--wip-limit/--wip-strict",
+        )
+    return client.update_column(board, args.key, fields)
+
+
+def _cmd_column_move(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    board = _resolve_board(args.board, config, client)
+    return client.update_column(board, args.key, {"position": args.to})
+
+
+def _cmd_column_delete(client: PandanClient, config: Config, args: argparse.Namespace) -> Any:
+    if not args.yes:
+        raise CliError(
+            f"refusing to delete column {args.key!r} without confirmation; pass --yes",
+            code="confirmation_required",
+            arg="--yes",
+        )
+    board = _resolve_board(args.board, config, client)
+    return client.delete_column(board, args.key, move_to=args.move_to)
+
+
 # --- view handlers ----------------------------------------------------------
 # Saved views are board-scoped: list/create/delete honour --board / the session pin.
 # ``view create`` reuses the same filter/sort flags as ``list`` to assemble the
@@ -4106,7 +4182,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--limit or --cursor"
         ),
     )
-    p_list.add_argument("--column", choices=COLUMNS, help="filter by column")
+    p_list.add_argument("--column", help="filter by column key")
     p_list.add_argument(
         "--epic", type=_id_or_ticket_arg, metavar="EPIC",
         help="filter by epic (id or EPIC-<n>)",
@@ -4183,7 +4259,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_create.add_argument("title")
     p_create.add_argument("--board", type=int, help="board id (default: the pinned board)")
     p_create.add_argument("--description")
-    p_create.add_argument("--column", choices=COLUMNS, help="starting column (default: todo)")
+    p_create.add_argument("--column", help="starting column key (default: todo)")
     p_create.add_argument(
         "--points", type=int, metavar="N",
         help="story points (1/2/3/5/8/13); sets the card's story_points (shown as pts=N)",
@@ -4273,7 +4349,7 @@ def build_parser() -> argparse.ArgumentParser:
         "card_id", type=_id_or_ticket_arg, metavar="CARD",
         help="a card id or KAN-<n> ticket",
     )
-    p_move.add_argument("column", choices=COLUMNS)
+    p_move.add_argument("column", help="a column key of the card's board (`pandan column list`)")
     p_move.add_argument("--position", type=int, help="index within the column (default: append)")
     p_move.set_defaults(func=_cmd_move, hints=_HINTS["move"])
 
@@ -4887,6 +4963,69 @@ def build_parser() -> argparse.ArgumentParser:
     p_epic_delete.set_defaults(func=_cmd_epic_delete, noun="epic")
 
     # --- label subcommands (nested group; parity with /api/v1 labels) --------
+    p_column = sub.add_parser(
+        "column", help="manage a board's columns (list / create / update / move / delete)"
+    )
+    column_sub = p_column.add_subparsers(
+        dest="column_command", required=True, metavar="<column-command>"
+    )
+    board_arg = {"type": int, "help": "board id (default: the pinned board)"}
+
+    p_column_list = column_sub.add_parser("list", parents=[common], help="list a board's columns")
+    p_column_list.add_argument("--board", **board_arg)
+    p_column_list.add_argument("--archived", action="store_true", help="include archived columns")
+    _add_fields_arg(p_column_list, "key,name,category,position,card_count")
+    p_column_list.set_defaults(func=_cmd_column_list, noun="column")
+
+    p_column_create = column_sub.add_parser("create", parents=[common], help="add a column")
+    p_column_create.add_argument("name")
+    p_column_create.add_argument(
+        "--category", required=True, choices=COLUMN_CATEGORIES,
+        help="what the column means to metrics and gates",
+    )
+    p_column_create.add_argument("--key", help="stable key cards store (default: from the name)")
+    p_column_create.add_argument("--color", help="a palette token such as sky")
+    p_column_create.add_argument("--wip-limit", type=int, help="most cards the column should hold")
+    p_column_create.add_argument(
+        "--wip-strict", action="store_true", help="refuse moves past the limit (default: warn)"
+    )
+    p_column_create.add_argument("--board", **board_arg)
+    p_column_create.set_defaults(func=_cmd_column_create, noun="column")
+
+    p_column_update = column_sub.add_parser("update", parents=[common], help="edit a column")
+    p_column_update.add_argument("key")
+    p_column_update.add_argument("--name")
+    p_column_update.add_argument("--category", choices=COLUMN_CATEGORIES)
+    p_column_update.add_argument("--color", help='a palette token; "" clears it')
+    p_column_update.add_argument("--wip-limit", type=int, help="0 clears the limit")
+    p_column_update.add_argument(
+        "--wip-strict", dest="wip_strict", action="store_const", const=True, default=None,
+        help="refuse moves past the limit",
+    )
+    p_column_update.add_argument(
+        "--no-wip-strict", dest="wip_strict", action="store_const", const=False,
+        help="only warn past the limit",
+    )
+    p_column_update.add_argument("--board", **board_arg)
+    p_column_update.set_defaults(func=_cmd_column_update, noun="column")
+
+    p_column_move = column_sub.add_parser(
+        "move", parents=[common], help="move a column to an index (0 = first)"
+    )
+    p_column_move.add_argument("key")
+    p_column_move.add_argument("--to", type=int, required=True, metavar="INDEX")
+    p_column_move.add_argument("--board", **board_arg)
+    p_column_move.set_defaults(func=_cmd_column_move, noun="column")
+
+    p_column_delete = column_sub.add_parser(
+        "delete", parents=[common], help="archive a column (cards move to --move-to)"
+    )
+    p_column_delete.add_argument("key")
+    p_column_delete.add_argument("--move-to", metavar="KEY", help="where its cards go")
+    p_column_delete.add_argument("--yes", action="store_true", help="confirm the deletion")
+    p_column_delete.add_argument("--board", **board_arg)
+    p_column_delete.set_defaults(func=_cmd_column_delete, noun="column")
+
     p_label = sub.add_parser(
         "label", help="manage labels (list / create / update / delete)"
     )
@@ -4968,7 +5107,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_view_create.add_argument("name")
     p_view_create.add_argument("--board", type=int, help="board id (default: the pinned board)")
     # The same filter/sort grammar as `list` — assembled into the stored query.
-    p_view_create.add_argument("--column", choices=COLUMNS, help="filter by column")
+    p_view_create.add_argument("--column", help="filter by column key")
     p_view_create.add_argument(
         "--epic", type=_id_or_ticket_arg, metavar="EPIC",
         help="filter by epic (id or EPIC-<n>)",

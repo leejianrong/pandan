@@ -988,6 +988,47 @@ class PandanClient:
             "PATCH", f"/labels/{label_id}", json=payload
         ).json()
 
+    # --- board columns (ADR 0029, PAN-253) ------------------------------------
+
+    def list_columns(self, board_id: int, *, archived: bool = False) -> dict[str, Any]:
+        """A board's columns in order: ``{"columns": [{key, name, category, position, color,
+        wip_limit, wip_strict, card_count}, ...]}``. ``archived=True`` adds archived ones."""
+        params = {"archived": "true"} if archived else None
+        return {
+            "columns": self._request(
+                "GET", f"/boards/{board_id}/columns", params=params
+            ).json()
+        }
+
+    def create_column(self, board_id: int, fields: dict[str, Any]) -> dict[str, Any]:
+        """Add a column: ``name`` and ``category`` (todo/active/done) are required; ``key``,
+        ``color``, ``wip_limit``, ``wip_strict`` optional."""
+        return self._request("POST", f"/boards/{board_id}/columns", json=fields).json()
+
+    def update_column(self, board_id: int, key: str, fields: dict[str, Any]) -> dict[str, Any]:
+        """PATCH one column. ``fields`` is sent as-is, so an explicit ``None`` clears
+        ``color`` or ``wip_limit``; ``position`` is the 0-based index among live columns."""
+        return self._request("PATCH", f"/boards/{board_id}/columns/{key}", json=fields).json()
+
+    def delete_column(
+        self, board_id: int, key: str, *, move_to: str | None = None
+    ) -> dict[str, Any]:
+        """Archive a column. One that holds cards needs ``move_to`` (another live key)."""
+        params = {"move_to": move_to} if move_to else None
+        return self._request(
+            "DELETE", f"/boards/{board_id}/columns/{key}", params=params
+        ).json()
+
+    def set_columns(self, board_id: int, columns: list[dict[str, Any]]) -> dict[str, Any]:
+        """Replace the board's whole ordered column set in one call. An item with a ``key``
+        edits that column, one without is new, and a live column left out is archived (refused
+        while it holds cards)."""
+        return {
+            "columns": self._request(
+                "PUT", f"/boards/{board_id}/columns", json=columns
+            ).json()
+        }
+
     def delete_label(self, label_id: int) -> dict[str, Any]:
         """Delete a label by id; it detaches from every card that carried it (ON
         DELETE CASCADE). 204 No Content — no body to parse."""

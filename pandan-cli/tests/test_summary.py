@@ -123,6 +123,14 @@ POPULATED: dict[str, tuple[list[str], dict, str]] = {
         ]},
         "2 labels",
     ),
+    "column list": (
+        ["column", "list", "--board", "5"],
+        {"columns": [
+            {"key": "todo", "name": "Todo", "category": "todo", "card_count": 1},
+            {"key": "done", "name": "Done", "category": "done", "card_count": 0},
+        ]},
+        "2 columns",
+    ),
     "view list": (
         ["view", "list", "--board", "5"],
         {"views": [{"id": 1, "board_id": 5, "name": "My WIP", "query": {"column": "todo"}}]},
@@ -248,6 +256,9 @@ EMPTY: dict[str, tuple[list[str], dict, str]] = {
     ),
     "label list": (
         ["label", "list", "--board", "5"], {"labels": []}, "(no labels)\n0 labels\n"
+    ),
+    "column list": (
+        ["column", "list", "--board", "5"], {"columns": []}, "(no columns)\n0 columns\n"
     ),
     "view list": (["view", "list", "--board", "5"], {"views": []}, "(no views)\n0 views\n"),
     "template list": (

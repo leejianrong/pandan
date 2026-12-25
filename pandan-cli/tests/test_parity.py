@@ -203,6 +203,10 @@ MCP_TO_CLI: dict[str, tuple[str, ...]] = {
     "needs_you": ("needs-you",),
     # PAN-268 — the one write the verdict card adds to the frozen surface
     "add_verdict": ("verdict",),
+    # PAN-253 (ADR 0029) — the read, and the one whole-set write (the twin of `column create`/
+    # `update`/`move`/`delete` taken together, like `definition_of_done` on update_board)
+    "list_columns": ("column", "list"),
+    "set_columns": ("column", "create"),
 }
 
 # MCP tools with no CLI route. **Asserted empty** — that assertion IS the deliverable of
@@ -252,6 +256,16 @@ CLI_ONLY: dict[tuple[str, ...], str] = {
         "other `/api/v1` route already knows the caller and the CLI is where the "
         "question is asked (a human or an agent checking `did my token work?`). "
         "Re-opening this is an ADR 0019 amendment, not an edit here."
+    ),
+    ("column", "update"): (
+        "reason 2 (PAN-253): `PATCH /boards/{id}/columns/{key}` IS a board API call, a declined "
+        "tool and not a missing one. `set_columns` replaces the whole ordered set, which covers "
+        "an edit, so a per-column tool would only spend resident schema (ADR 0019 amendment)."
+    ),
+    ("column", "move"): "reason 2 (PAN-253) — see (\"column\", \"update\"); `set_columns` reorders",
+    ("column", "delete"): (
+        "reason 2 (PAN-253) — see (\"column\", \"update\"). An agent drops a column with "
+        "`set_columns` once it is empty (move_card first)"
     ),
     ("auth", "status"): "reason 2 (ADR 0024/KAN-1730) — see (\"me\",); auth status just wraps it",
     ("label", "update"): (
@@ -584,11 +598,12 @@ def test_the_four_gaps_kan_502_closed_are_reachable():
 
 
 def test_the_mcp_surface_is_still_the_frozen_count():
-    """ADR 0019 froze the surface (63 tools as of the add_verdict amendment,
+    """ADR 0019 froze the surface (65 tools as of the columns amendment, PAN-253;
+    63 at the add_verdict amendment,
     up from 58 at the no-default-board `use_board` amendment, 57 at M8 V59, KAN-980, 56 at
     M8 V57, up from 54 at M9 V69, up from the original 49); ``mcp/tests/test_schema.py``
     is the authoritative pin. Restating the count here is what makes the ``cli``
     job notice a *removal* on the MCP side, which is the direction that would
     break parity from the other end — and it keeps this file's own mapping honest
     about its scope."""
-    assert len(mcp_tool_names()) == 63
+    assert len(mcp_tool_names()) == 65
