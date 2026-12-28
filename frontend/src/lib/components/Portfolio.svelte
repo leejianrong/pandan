@@ -5,12 +5,13 @@
   import { onMount } from "svelte";
   import {
     BOARD_LIFECYCLES,
+    labelColor,
     listBoardsSummary,
     type BoardLifecycle,
     type BoardSummary,
     type HealthThresholds,
   } from "../api";
-  import { setActiveBoard } from "../board.svelte";
+  import { recentBoardIds, setActiveBoard } from "../board.svelte";
   import { ago, rankByAttention } from "../portfolio";
   import NeedsYou from "./NeedsYou.svelte";
 
@@ -70,6 +71,18 @@
     shown = next;
   }
 
+  // The last few projects opened, newest first, that are still in the list.
+  const recent = $derived(
+    recentBoardIds()
+      .map((id) => rows.find((r) => r.id === id))
+      .filter((r): r is BoardSummary => r != null)
+      .slice(0, 5),
+  );
+
+  function isUrl(s: string): boolean {
+    return /^https?:\/\//.test(s);
+  }
+
   async function open(id: number) {
     await setActiveBoard(id);
     navigate();
@@ -79,12 +92,28 @@
 <div class="page">
   <div class="page-head">
     <div>
-      <h2>Portfolio</h2>
+      <h2>Home</h2>
       <p class="page-sub">Every project, the ones that need you first.</p>
     </div>
   </div>
 
   <NeedsYou embedded />
+
+  {#if recent.length > 0}
+    <section class="home-recent" aria-label="Recently visited">
+      <h3 class="home-heading">Recently visited</h3>
+      <div class="home-recent-row">
+        {#each recent as b (b.id)}
+          <button type="button" class="home-recent-tile" onclick={() => open(b.id)}>
+            <span class="home-logo" style={b.background ? `background:${labelColor(b.background)};color:#fff` : ""}>
+              {#if b.logo && isUrl(b.logo)}<img src={b.logo} alt="" />{:else if b.logo}{b.logo}{:else}{b.name.charAt(0).toUpperCase()}{/if}
+            </span>
+            <span class="home-recent-name">{b.name}</span>
+          </button>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
   <div class="portfolio-filters" role="group" aria-label="Lifecycle filter">
     {#each BOARD_LIFECYCLES as state (state)}
@@ -122,6 +151,9 @@
         <li class="portfolio-item">
           <button type="button" class="portfolio-row card" data-board-id={b.id} onclick={() => open(b.id)}>
             <span class="portfolio-name">
+              <span class="home-logo" aria-hidden="true" style={b.background ? `background:${labelColor(b.background)};color:#fff` : ""}>
+                {#if b.logo && isUrl(b.logo)}<img src={b.logo} alt="" />{:else if b.logo}{b.logo}{:else}{b.name.charAt(0).toUpperCase()}{/if}
+              </span>
               <strong>{b.name}</strong>
               <span class="portfolio-key">{b.key}</span>
               {#if b.lifecycle !== "active"}<span class="portfolio-life">{b.lifecycle}</span>{/if}
@@ -158,3 +190,63 @@
     </ul>
   {/if}
 </div>
+
+<style>
+  .home-heading {
+    margin: 0 0 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .home-recent {
+    margin-bottom: 1.25rem;
+  }
+  .home-recent-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.6rem;
+  }
+  .home-recent-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .home-recent-tile:hover {
+    background: var(--state-hover);
+  }
+  .home-recent-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .home-logo {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--card-bg);
+    font-size: 0.85rem;
+    font-weight: 700;
+    overflow: hidden;
+  }
+  .home-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+</style>

@@ -103,7 +103,7 @@ async function seedDashboardBoard(page: Page): Promise<{ note: string }> {
 }
 
 async function openDashboard(page: Page) {
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openView(page, "Dashboard");
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
 }

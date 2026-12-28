@@ -48,7 +48,7 @@ async function deleteRow(row: import("@playwright/test").Locator) {
 
 test("create a label, rename and recolour it, then delete it", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openView(page, "Labels");
 
   const name = uniqueTitle("label");
@@ -95,7 +95,7 @@ test("a palette token resolves to a different colour in each theme", async ({ pa
   // re-runs that resolution, which is also the real path a user's OS setting takes.
   await page.emulateMedia({ colorScheme: "light" });
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openView(page, "Labels");
 
   const name = uniqueTitle("label");
@@ -127,7 +127,7 @@ test("a colour the picker cannot produce is refused by the server", async ({ pag
   // the SERVER: the CLI and MCP write labels too, and before V62 "banana" was a valid
   // colour that rendered as a blank dot (issue #278).
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
 
   const status = await page.evaluate(async () => {
     const boards = await fetch("/api/v1/boards").then((r) => r.json());
@@ -144,7 +144,7 @@ test("a colour the picker cannot produce is refused by the server", async ({ pag
 
 test("cancelling an edit discards it rather than saving", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openView(page, "Labels");
 
   const name = uniqueTitle("label");

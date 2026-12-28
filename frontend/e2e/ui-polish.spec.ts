@@ -125,7 +125,7 @@ test("epic modal opens on click; edit name and save persists across reload", asy
 // KAN (theme): the top-bar toggle sets data-theme on <html> and persists it.
 test("theme toggle switches and persists across reload", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   const toggle = page.getByRole("button", { name: /Switch to (dark|light) theme/ });
   await expect(toggle).toBeVisible();
 

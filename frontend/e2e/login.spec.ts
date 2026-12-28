@@ -43,7 +43,7 @@ test("logged out → sign in → board (survives reload) → log out → landing
   );
 
   // Logged out → the landing, no board.
-  await page.goto("/");
+  await page.goto("/?view=board");
   const signIn = page.getByRole("button", { name: /Sign in with GitHub/ });
   await expect(signIn).toBeVisible();
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toHaveCount(0);

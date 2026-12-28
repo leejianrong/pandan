@@ -6,7 +6,7 @@ import { login, openAccountMenuView, uniqueTitle } from "./helpers";
 // owner-gated like the rest of /api/v1), so we log in for real.
 test("create a token (revealed once), then revoke it", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openAccountMenuView(page, "Tokens");
 
   const name = uniqueTitle("token");
@@ -36,7 +36,7 @@ test("create a token (revealed once), then revoke it", async ({ page }) => {
 // ADR 0027 (PAN-224): an agent token needs a label, and the list marks it as an agent's.
 test("an agent token needs a label and is marked in the list", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openAccountMenuView(page, "Tokens");
 
   const name = uniqueTitle("agent-token");
@@ -64,7 +64,7 @@ test("an agent token needs a label and is marked in the list", async ({ page }) 
 // ADR 0027 (PAN-226): scope presets, a move limit, and approve (personal tokens only).
 test("a no-delete token can be limited to some columns and the list says so", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await openAccountMenuView(page, "Tokens");
 
   const name = uniqueTitle("scoped-token");

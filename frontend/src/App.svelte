@@ -51,7 +51,9 @@
     | "workspaces"
     | "trash"
     | "settings"
-  >("board");
+  >("portfolio");
+  // `/?view=board` deep-links a view at load (Home is the default, PAN-294).
+  const DEEP_LINK_VIEWS = ["board", "dashboard", "epics", "labels", "backlog", "activity", "needs-you", "members", "trash"];
 
   // The nav rail's open state (NR-5 — a follow-up UI pass reverting the
   // always-visible rail to a collapsible overlay, closed by default at every
@@ -160,6 +162,8 @@
     initTheme();
     const search = new URLSearchParams(window.location.search);
     deviceUserCode = search.get("user_code");
+    const deep = search.get("view");
+    if (deep && DEEP_LINK_VIEWS.includes(deep)) view = deep as typeof view;
     const clientId = search.get("client_id");
     const redirectUri = search.get("redirect_uri");
     const codeChallenge = search.get("code_challenge");
@@ -219,7 +223,7 @@
   // (danger). Replaces the always-on inline email + logout icon that used to
   // crowd the top bar.
   const avatarMenuItems: MenuItem[] = [
-    { label: "Portfolio", icon: Briefcase, onSelect: () => show("portfolio") },
+    { label: "Home", icon: Briefcase, onSelect: () => show("portfolio") },
     { label: "Needs you", icon: Hand, onSelect: () => show("needs-you") },
     { label: "Tokens", icon: KeyRound, onSelect: () => show("tokens") },
     { label: "Workspaces", icon: UsersRound, onSelect: () => show("workspaces") },

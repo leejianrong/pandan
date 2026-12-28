@@ -71,7 +71,7 @@ export async function createBoardViaSwitcher(page: Page, name: string): Promise<
 // board per test also keeps them independent and tolerant of pre-existing data.
 export async function openFreshBoard(page: Page): Promise<string> {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
   return createBoardViaSwitcher(page, uniqueTitle("board"));
 }
