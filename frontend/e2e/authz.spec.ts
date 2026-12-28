@@ -17,7 +17,7 @@ test("a second user cannot see or touch the first user's board", async ({ browse
   const ctxA = await browser.newContext();
   const pageA = await ctxA.newPage();
   await login(pageA, emailA);
-  await pageA.goto("/");
+  await pageA.goto("/?view=board");
   await expect(pageA.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
   const boardA = await createBoardViaSwitcher(pageA, uniqueTitle("aliceboard"));
 
@@ -34,7 +34,7 @@ test("a second user cannot see or touch the first user's board", async ({ browse
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
   await login(pageB, emailB);
-  await pageB.goto("/");
+  await pageB.goto("/?view=board");
   await expect(pageB.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
 
   // UI: B's board switcher does not list A's board.

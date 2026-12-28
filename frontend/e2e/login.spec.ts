@@ -29,7 +29,7 @@ test("logged out → sign in → board (survives reload) → log out → landing
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ authorization_url: "/" }),
+      body: JSON.stringify({ authorization_url: "/?view=board" }),
     });
   });
   await page.route("**/auth/logout", (route) => {
