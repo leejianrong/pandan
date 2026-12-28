@@ -57,7 +57,28 @@
   // always-visible rail to a collapsible overlay, closed by default at every
   // viewport width; see nav-rail-shaping.md D6, which deferred this rather
   // than ruling it out). Owned here since App.svelte drives the toggle button.
-  let railOpen = $state(false);
+  // PAN-293: on a wide viewport it is a persistent column (open by default, the choice is
+  // remembered); on a narrow one it is a drawer, closed until the toggle opens it.
+  const WIDE_QUERY = "(min-width: 900px)";
+  const SIDEBAR_KEY = "pandan.sidebar";
+  const startsWide = typeof window !== "undefined" && window.matchMedia(WIDE_QUERY).matches;
+  let wide = $state(startsWide);
+  let railOpen = $state(startsWide && localStorage.getItem(SIDEBAR_KEY) !== "closed");
+  let topbarH = $state(56);
+  $effect(() => {
+    const mq = window.matchMedia(WIDE_QUERY);
+    const onChange = () => {
+      wide = mq.matches;
+      railOpen =
+        wide && localStorage.getItem(SIDEBAR_KEY) !== "closed";
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  });
+  function toggleRail() {
+    railOpen = !railOpen;
+    if (wide) localStorage.setItem(SIDEBAR_KEY, railOpen ? "open" : "closed");
+  }
 
   // The ⌘K command palette's open state (V35, KAN-299).
   let paletteOpen = $state(false);
@@ -241,12 +262,12 @@
 {:else if user === null}
   <Landing />
 {:else}
-  <header class="topbar">
+  <header class="topbar" bind:offsetHeight={topbarH}>
     <button
       class="icon-btn nav-toggle"
       aria-label="Toggle menu"
       aria-expanded={railOpen}
-      onclick={() => (railOpen = !railOpen)}
+      onclick={toggleRail}
     >
       <Menu size={18} />
     </button>
@@ -295,8 +316,15 @@
 
   <!-- app-shell: NavRail is a fixed-position overlay (NR-5), not a layout
        column, so main is always full-width regardless of railOpen. -->
-  <div class="app-shell">
-    <NavRail {view} open={railOpen} onNavigate={navigateFromRail} onClose={() => (railOpen = false)} />
+  <div class="app-shell" style="--topbar-h: {topbarH}px">
+    <NavRail
+      {view}
+      open={railOpen}
+      {wide}
+      onNavigate={navigateFromRail}
+      onClose={() => (railOpen = false)}
+      onSearch={() => (paletteOpen = true)}
+    />
     <main>
       {#if deviceUserCode}
         <DeviceApproval mode="device" userCode={deviceUserCode} onDone={clearDeviceLink} />
@@ -349,10 +377,8 @@
 {/if}
 
 <style>
-  /* NavRail is a fixed-position overlay (NR-5) and takes no flow space, so
-     main is the only flex participant here — flex:1 is harmless with one
-     child, kept so a future layout column (if any) slots in without a
-     rewrite. app.css's own `main` selector still governs main's padding. */
+  /* PAN-293: on a wide viewport the sidebar is a sticky column beside main; on a narrow one
+     it is a fixed drawer and takes no flow space. */
   .app-shell {
     display: flex;
     align-items: flex-start;

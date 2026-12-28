@@ -99,7 +99,9 @@ export async function pickSelect(
 // Scoped to the rail (role "navigation", aria-label "Views") rather than
 // page-wide, matching openAccountMenuView()'s own scoping.
 export async function openView(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Toggle menu" }).click();
+  // PAN-293: on a wide viewport the sidebar is open already; only open the drawer if closed.
+  const toggle = page.getByRole("button", { name: "Toggle menu" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await page
     .getByRole("navigation", { name: "Views" })
     .getByRole("button", { name, exact: true })

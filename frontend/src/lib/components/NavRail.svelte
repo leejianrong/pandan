@@ -1,31 +1,27 @@
 <script lang="ts">
-  // Left nav rail (NR-1, KAN-1148 — docs/design-reviews/nav-rail-shaping.md;
-  // NR-5, KAN-<TBD> — reverted to an overlay, closed by default, per a
-  // follow-up UI pass: nav-rail-shaping.md D6 explicitly deferred a
-  // responsive/collapsible rail as future work rather than ruling it out.
-  // Borrows SideNav.svelte's item list/icons/aria-current pattern verbatim
-  // (per the audit, "the starting point for the new rail component, not a
-  // from-scratch design") and, now, its scrim/fixed-position/Escape-to-close
-  // mechanics too — but stays a separate, smaller component: no
-  // onOpenInbox, since Inbox is still bell-only (D3/crease 4).
-  //
-  // "Board" is a rail item (NR-2, KAN-1149) — the top-bar .board-tab pill it
-  // replaced is retired for good, so there is no risk of two buttons named
-  // "Board" reappearing.
-  //
-  // Still excludes Tokens/Workspaces (account-scoped, D2) and Inbox (already has
-  // the bell, D3/crease 4) — those never appear in the rail at any point.
+  // The left sidebar (PAN-293). Persistent on wide screens, a drawer with a scrim on
+  // narrow ones (App.svelte owns `open`; the topbar toggle flips it). Layout, top to
+  // bottom: Search, the cross-project views (Home, Needs you), the Projects list with the
+  // active project expanded into its own views, then the account entries.
   import {
     Activity,
     Archive,
+    Briefcase,
+    Hand,
+    KeyRound,
     Layers,
     LayoutDashboard,
+    Search,
+    Settings,
     SquareKanban,
     Tag,
     Trash2,
     Users,
+    UsersRound,
   } from "lucide-svelte";
   import type { Icon } from "lucide-svelte";
+  import { labelColor, type Board } from "../api";
+  import { boardStore, setActiveBoard } from "../board.svelte";
 
   export type RailView =
     | "board"
@@ -35,65 +31,169 @@
     | "backlog"
     | "activity"
     | "members"
-    | "trash";
+    | "trash"
+    | "portfolio"
+    | "needs-you"
+    | "tokens"
+    | "workspaces"
+    | "settings";
 
   let {
     view,
     open,
+    wide,
     onNavigate,
     onClose,
-  }: { view: string; open: boolean; onNavigate: (view: RailView) => void; onClose: () => void } =
-    $props();
+    onSearch,
+  }: {
+    view: string;
+    open: boolean;
+    // True when the viewport is wide enough for the persistent column.
+    wide: boolean;
+    onNavigate: (view: RailView) => void;
+    onClose: () => void;
+    onSearch: () => void;
+  } = $props();
 
-  const items: { id: RailView; label: string; icon: typeof Icon }[] = [
+  type Item = { id: RailView; label: string; icon: typeof Icon };
+
+  const global: Item[] = [
+    { id: "portfolio", label: "Home", icon: Briefcase },
+    { id: "needs-you", label: "Needs you", icon: Hand },
+  ];
+  // The views of whichever project is active, nested under it.
+  const projectViews: Item[] = [
     { id: "board", label: "Board", icon: SquareKanban },
+    { id: "backlog", label: "Backlog", icon: Archive },
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "epics", label: "Epics", icon: Layers },
     { id: "labels", label: "Labels", icon: Tag },
-    { id: "backlog", label: "Backlog", icon: Archive },
     { id: "activity", label: "Activity", icon: Activity },
     { id: "members", label: "Members", icon: Users },
     { id: "trash", label: "Trash", icon: Trash2 },
   ];
+  const account: Item[] = [
+    { id: "tokens", label: "Tokens", icon: KeyRound },
+    { id: "workspaces", label: "Workspaces", icon: UsersRound },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
 
-  // Picking a destination navigates AND closes the rail — it's a transient
-  // overlay, not a persistent layout column, so there's nothing to leave open.
+  const hidden = $derived(!wide && !open);
+
+  // On the drawer, picking a destination also closes it; the persistent column stays put.
   function pick(id: RailView) {
     onNavigate(id);
-    onClose();
+    if (!wide) onClose();
   }
 
-  // Close on Escape while open (mirrors the old SideNav drawer's own handling).
+  async function pickProject(b: Board) {
+    if (b.id !== boardStore.activeBoardId) await setActiveBoard(b.id);
+    pick("board");
+  }
+
+  function isUrl(s: string): boolean {
+    return /^https?:\/\//.test(s);
+  }
+
   function onKeydown(e: KeyboardEvent) {
-    if (open && e.key === "Escape") onClose();
+    if (!wide && open && e.key === "Escape") onClose();
   }
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="nav-scrim" class:open onclick={onClose} aria-hidden="true"></div>
+{#if !wide}
+  <div class="nav-scrim" class:open onclick={onClose} aria-hidden="true"></div>
+{/if}
 
-<nav class="nav-rail" class:open aria-label="Views" aria-hidden={!open}>
-  {#each items as item (item.id)}
+<nav
+  class="nav-rail"
+  class:wide
+  class:open
+  class:collapsed={wide && !open}
+  aria-label="Views"
+  aria-hidden={hidden || (wide && !open)}
+  inert={hidden || (wide && !open)}
+>
+  <button class="rail-item search" onclick={onSearch}>
+    <Search size={16} />
+    <span>Search</span>
+    <kbd>⌘K</kbd>
+  </button>
+
+  {#each global as item (item.id)}
     {@const ItemIcon = item.icon}
     <button
       class="rail-item"
       class:active={view === item.id}
       aria-current={view === item.id ? "page" : undefined}
-      tabindex={open ? 0 : -1}
       onclick={() => pick(item.id)}
     >
-      <ItemIcon size={18} />
+      <ItemIcon size={16} />
+      <span>{item.label}</span>
+    </button>
+  {/each}
+
+  <div class="rail-heading">Projects</div>
+  {#each boardStore.boards as b (b.id)}
+    {@const current = b.id === boardStore.activeBoardId}
+    <button
+      class="rail-item project"
+      class:current
+      aria-label={b.name}
+      title={b.name}
+      onclick={() => pickProject(b)}
+    >
+      <span
+        class="tile"
+        style={b.background ? `background:${labelColor(b.background)};color:#fff` : ""}
+        aria-hidden="true"
+      >
+        {#if b.logo && isUrl(b.logo)}
+          <img src={b.logo} alt="" />
+        {:else if b.logo}
+          {b.logo}
+        {:else}
+          {b.name.charAt(0).toUpperCase()}
+        {/if}
+      </span>
+      <span class="label">{b.name}</span>
+    </button>
+    {#if current}
+      <div class="nested">
+        {#each projectViews as item (item.id)}
+          {@const ItemIcon = item.icon}
+          <button
+            class="rail-item sub"
+            class:active={view === item.id}
+            aria-current={view === item.id ? "page" : undefined}
+            onclick={() => pick(item.id)}
+          >
+            <ItemIcon size={15} />
+            <span>{item.label}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  {/each}
+
+  <div class="spacer"></div>
+
+  {#each account as item (item.id)}
+    {@const ItemIcon = item.icon}
+    <button
+      class="rail-item"
+      class:active={view === item.id}
+      aria-current={view === item.id ? "page" : undefined}
+      onclick={() => pick(item.id)}
+    >
+      <ItemIcon size={16} />
       <span>{item.label}</span>
     </button>
   {/each}
 </nav>
 
 <style>
-  /* An overlay, not a layout column (see App.svelte — .app-shell no longer
-     reserves space for it): fixed position + a scrim behind it, so opening
-     it never shifts main/.board/anything else. Same visual language as the
-     old SideNav.svelte's .drawer-item throughout. */
   .nav-scrim {
     position: fixed;
     inset: 0;
@@ -108,44 +208,77 @@
     pointer-events: auto;
   }
 
+  /* Narrow: a fixed drawer. Wide: a sticky column that takes layout space, so main
+     reflows beside it, and collapses to nothing when toggled off. */
   .nav-rail {
     position: fixed;
     top: 0;
     left: 0;
     bottom: 0;
     z-index: 100;
-    width: 200px;
+    width: 240px;
     max-width: 82vw;
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
-    padding: 1rem 0.6rem;
-    background: var(--elevation-3-surface);
+    gap: 1px;
+    padding: 0.6rem 0.5rem;
+    background: var(--surface-2);
     border-right: 1px solid var(--border);
-    box-shadow: var(--elevation-3-shadow);
     overflow-y: auto;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
   .nav-rail.open {
     transform: translateX(0);
+    box-shadow: var(--elevation-3-shadow);
+  }
+  .nav-rail.wide {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    flex: none;
+    height: calc(100dvh - var(--topbar-h, 3.5rem));
+    transform: none;
+    box-shadow: none;
+  }
+  .nav-rail.wide.collapsed {
+    display: none;
+  }
+
+  .rail-heading {
+    margin: 0.9rem 0.5rem 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .spacer {
+    flex: 1;
+    min-height: 0.75rem;
+  }
+  .nested {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 1px 0 4px 1.15rem;
+    padding-left: 0.4rem;
+    border-left: 1px solid var(--border);
   }
 
   .rail-item {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.55rem;
     width: 100%;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid transparent;
-    border-radius: var(--shape-full);
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: 6px;
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: var(--type-label-large-size);
-    line-height: var(--type-label-large-line-height);
-    font-weight: var(--type-label-large-weight);
-    letter-spacing: var(--type-label-large-tracking);
+    font-size: 0.8125rem;
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
   }
@@ -159,27 +292,62 @@
   .rail-item:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
-    background: var(--state-focus);
-  }
-  .rail-item:active {
-    background: var(--state-pressed);
   }
   .rail-item.active {
     background: var(--accent-soft);
-    border-color: var(--border);
-    color: var(--accent);
+    color: var(--text);
     font-weight: 600;
-  }
-  .rail-item.active:hover {
-    background: linear-gradient(var(--state-hover), var(--state-hover)), var(--accent-soft);
-  }
-  .rail-item.active:focus-visible {
-    background: linear-gradient(var(--state-focus), var(--state-focus)), var(--accent-soft);
-  }
-  .rail-item.active:active {
-    background: linear-gradient(var(--state-pressed), var(--state-pressed)), var(--accent-soft);
   }
   .rail-item.active :global(svg) {
     color: var(--accent);
+  }
+  .rail-item.sub {
+    height: 1.6rem;
+    color: var(--muted);
+  }
+  .rail-item.sub.active {
+    color: var(--text);
+  }
+  .search {
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+  }
+  .search span {
+    flex: 1;
+  }
+  .search kbd {
+    font: inherit;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .project .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .project.current {
+    font-weight: 600;
+  }
+  .tile {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 4px;
+    background: var(--muted);
+    color: var(--card-bg);
+    font-size: 0.68rem;
+    font-weight: 700;
+    overflow: hidden;
+  }
+  .tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 </style>
