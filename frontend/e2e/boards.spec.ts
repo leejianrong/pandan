@@ -17,7 +17,7 @@ test.afterAll(() => cleanupE2eBoards());
 
 test("a card on one board does not appear on another, across reload", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
 
   // Two owned boards; creating each switches to it.

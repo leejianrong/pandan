@@ -29,7 +29,7 @@ test("logged out → sign in → board (survives reload) → log out → landing
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ authorization_url: "/" }),
+      body: JSON.stringify({ authorization_url: "/?view=board" }),
     });
   });
   await page.route("**/auth/logout", (route) => {
@@ -43,7 +43,7 @@ test("logged out → sign in → board (survives reload) → log out → landing
   );
 
   // Logged out → the landing, no board.
-  await page.goto("/");
+  await page.goto("/?view=board");
   const signIn = page.getByRole("button", { name: /Sign in with GitHub/ });
   await expect(signIn).toBeVisible();
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toHaveCount(0);

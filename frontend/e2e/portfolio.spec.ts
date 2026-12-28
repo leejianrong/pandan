@@ -24,7 +24,7 @@ test("needs-you projects come first, archived are hidden until asked for", async
     data: { attention_note: "look" },
   });
 
-  await openAccountMenuView(page, "Portfolio");
+  await openAccountMenuView(page, "Home");
   const rows = page.locator(".portfolio-row");
   await expect(rows.first()).toHaveAttribute("data-board-id", String(urgent));
   await expect(page.locator(`.portfolio-row[data-board-id="${calm}"]`)).toBeVisible();
@@ -48,7 +48,7 @@ test("lowering the WIP limit flags a busy project with its reason", async ({ pag
     ).json();
     await page.request.post(`/api/v1/cards/${card.id}/move`, { data: { column: "in_progress" } });
   }
-  await openAccountMenuView(page, "Portfolio");
+  await openAccountMenuView(page, "Home");
   const row = page.locator(`.portfolio-row[data-board-id="${busy}"]`);
   await expect(row.locator('[data-signal="over_wip"]')).toHaveCount(0);
 
@@ -77,7 +77,7 @@ test.describe("phone", () => {
       },
     });
 
-    await openAccountMenuView(page, "Portfolio");
+    await openAccountMenuView(page, "Home");
     const needs = page.locator(".needs-you-row").first();
     await expect(needs).toBeVisible();
     // Needs-you sits above the project list.

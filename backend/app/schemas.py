@@ -1146,6 +1146,9 @@ class BoardSummary(BaseModel):
     workspace_id: int | None = None
     cuttlefish_url: str | None = None
     kaya_url: str | None = None
+    # PAN-294: the tile Home and the sidebar draw for the project.
+    logo: str | None = None
+    background: str | None = None
     # Live (not trashed) cards per column; every column is present, zero or not.
     counts: dict[str, int]
     # Open cards held up by an open blocker, and cards flagged for a human.

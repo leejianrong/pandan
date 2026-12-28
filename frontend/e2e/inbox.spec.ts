@@ -58,7 +58,7 @@ test.describe("notification inbox (V39, KAN-303)", () => {
     await apiJson(page, "PATCH", `/cards/${c1.id}`, { assignee: "e2e-agent-a" });
     await apiJson(page, "PATCH", `/cards/${c2.id}`, { assignee: "e2e-agent-b" });
 
-    await page.goto("/");
+    await page.goto("/?view=board");
 
     // The top-bar bell badge reflects 2 unread (poll refetches on mount).
     const bell = page.locator(".topbar-user").getByRole("button", { name: /Inbox/ });

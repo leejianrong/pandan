@@ -72,7 +72,7 @@ test.describe("wide viewport", () => {
   test("Home and Needs you are cross-project entries", async ({ page }) => {
     await openFreshBoard(page);
     await rail(page).getByRole("button", { name: "Home", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Portfolio", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await rail(page).getByRole("button", { name: "Needs you", exact: true }).click();
     await expect(rail(page).getByRole("button", { name: "Needs you" })).toHaveAttribute(
       "aria-current",

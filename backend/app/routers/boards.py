@@ -509,6 +509,8 @@ def boards_summary(
             workspace_id=b.workspace_id,
             cuttlefish_url=b.cuttlefish_url,
             kaya_url=b.kaya_url,
+            logo=b.logo,
+            background=b.background,
             counts=counts[b.id],
             blocked=blocked.get(b.id, 0),
             needs_human=needs_human.get(b.id, 0),

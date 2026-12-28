@@ -52,7 +52,7 @@ test("board defaults to the current sprint and a selector reaches the others", a
       /* ignore */
     }
   }, board.id);
-  await page.goto("/");
+  await page.goto("/?view=board");
 
   await expect(cardInColumn(page, "Todo", inCurrent)).toBeVisible();
   await expect(cardInColumn(page, "Todo", loose)).toBeVisible();
@@ -91,7 +91,7 @@ test("a past-due sprint prompts to close and rolls unfinished cards on", async (
     data: { title, board_id: board.id, cycle_id: old.id },
   });
 
-  await page.goto("/");
+  await page.goto("/?view=board");
   await pickSelect(page, page, "Switch board", board.name);
   const banner = page.getByRole("status").filter({ hasText: "is still open" });
   await expect(banner).toContainText(old.name);

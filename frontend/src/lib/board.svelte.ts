@@ -154,9 +154,26 @@ export async function refetchBoards(): Promise<void> {
 // Switch the active board and load its cards + epics + labels + saved views.
 // Saved views belong to a board, so switching clears the active view/query first
 // (else the old board's filter would carry over to the new board's cards).
+// Recently opened boards, newest first, for Home's "Recently visited" row (PAN-294).
+const RECENT_KEY = "pandan.recentBoards";
+export function recentBoardIds(): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((n) => Number.isInteger(n)) : [];
+  } catch {
+    return [];
+  }
+}
+function rememberBoard(id: number): void {
+  if (typeof localStorage === "undefined") return;
+  const next = [id, ...recentBoardIds().filter((n) => n !== id)].slice(0, 8);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+}
+
 export async function setActiveBoard(id: number): Promise<void> {
   boardStore.activeBoardId = id;
   persistActiveBoard(id);
+  rememberBoard(id);
   clearActiveView();
   await Promise.all([
     refetch(),

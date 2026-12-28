@@ -16,7 +16,7 @@ test.afterAll(() => Promise.all([cleanupE2eBoards(), cleanupE2eWorkspaces()]));
 
 test("create a workspace and link a board to it from the board switcher", async ({ page }) => {
   await login(page);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
 
   const workspaceName = uniqueTitle("workspace");
@@ -59,7 +59,7 @@ test("an owner adds a member, re-roles them, then removes them", async ({ browse
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await login(page, owner);
-  await page.goto("/");
+  await page.goto("/?view=board");
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
 
   const workspaceName = uniqueTitle("workspace");

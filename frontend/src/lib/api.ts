@@ -700,6 +700,8 @@ export interface BoardSummary {
   workspace_id: number | null;
   cuttlefish_url?: string | null;
   kaya_url?: string | null;
+  logo?: string | null;
+  background?: string | null;
   counts: Record<string, number>;
   blocked: number;
   needs_human: number;

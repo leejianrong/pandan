@@ -63,3 +63,13 @@ def test_project_links_round_trip_clear_and_validate(logged_in_client):
     for bad in ("javascript:alert(1)", "not a url", "https://a b"):
         r = logged_in_client.patch(f"{BOARDS}/{board['id']}", json={"kaya_url": bad})
         assert r.status_code == 422, bad
+
+
+def test_board_summary_carries_the_tile(logged_in_client):
+    """PAN-294: Home and the sidebar draw each project's tile from the summary read."""
+    board = logged_in_client.post(
+        "/api/v1/boards", json={"name": "Styled", "logo": "🌿", "background": "sky"}
+    ).json()["id"]
+    rows = logged_in_client.get("/api/v1/boards/summary").json()
+    mine = next(r for r in rows if r["id"] == board)
+    assert mine["logo"] == "🌿" and mine["background"] == "sky"
