@@ -278,3 +278,10 @@ can add, rename, recolour and reorder columns, set a WIP limit, and delete one (
 column you pick). Each column has a category (Todo, Active or Done) that tells the metrics and the
 Definition of Done what it means, so the name is up to you. New boards can start from the Default,
 Scrum or Agentic template.
+
+## The sidebar
+
+On a wide screen the left sidebar is always there: Search (also ⌘K), Home and Needs you, then your
+projects. The project you are in opens out into its own views (Board, Backlog, Dashboard, Epics,
+Labels, Activity, Members, Trash). Tokens, Workspaces and Settings sit at the bottom. The menu
+button in the top bar collapses it, and your choice is remembered. On a phone it is a drawer.
