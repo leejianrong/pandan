@@ -7,6 +7,8 @@
     Activity,
     Archive,
     Briefcase,
+    ChevronDown,
+    ChevronRight,
     Hand,
     KeyRound,
     Layers,
@@ -78,6 +80,37 @@
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
+  // Projects whose nested view list is folded away. Persisted, so a fold survives reloads.
+  const FOLD_KEY = "pandan.navFolded";
+  function loadFolded(): Set<number> {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]") as number[]);
+    } catch {
+      return new Set();
+    }
+  }
+  let folded = $state(loadFolded());
+  function toggleFold(id: number) {
+    const next = new Set(folded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    folded = next;
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify([...next]));
+    } catch {
+      /* private mode: the fold just doesn't persist */
+    }
+  }
+
+  let filter = $state("");
+  const shown = $derived.by(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return boardStore.boards;
+    return boardStore.boards.filter(
+      (b) => b.name.toLowerCase().includes(q) || (b.key ?? "").toLowerCase().includes(q),
+    );
+  });
+
   const hidden = $derived(!wide && !open);
 
   // On the drawer, picking a destination also closes it; the persistent column stays put.
@@ -135,8 +168,19 @@
   {/each}
 
   <div class="rail-heading">Projects</div>
-  {#each boardStore.boards as b (b.id)}
+  {#if boardStore.boards.length > 1}
+    <input
+      class="rail-filter"
+      type="search"
+      placeholder="Filter projects"
+      aria-label="Filter projects"
+      bind:value={filter}
+    />
+  {/if}
+  {#each shown as b (b.id)}
     {@const current = b.id === boardStore.activeBoardId}
+    {@const expanded = current && !folded.has(b.id)}
+    <div class="project-row">
     <button
       class="rail-item project"
       class:current
@@ -160,6 +204,17 @@
       <span class="label">{b.name}</span>
     </button>
     {#if current}
+      <button
+        class="fold"
+        aria-label={expanded ? `Collapse ${b.name}` : `Expand ${b.name}`}
+        aria-expanded={expanded}
+        onclick={() => toggleFold(b.id)}
+      >
+        {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
+      </button>
+    {/if}
+    </div>
+    {#if expanded}
       <div class="nested">
         {#each projectViews as item (item.id)}
           {@const ItemIcon = item.icon}
@@ -176,6 +231,9 @@
       </div>
     {/if}
   {/each}
+  {#if filter && shown.length === 0}
+    <p class="rail-none">No project matches</p>
+  {/if}
 
   <div class="spacer"></div>
 
@@ -323,6 +381,54 @@
     color: var(--muted);
   }
 
+  .project-row {
+    position: relative;
+  }
+  .project-row .project {
+    padding-right: 1.6rem;
+  }
+  .fold {
+    position: absolute;
+    right: 0.2rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .fold:hover {
+    background: var(--state-hover);
+  }
+  .fold:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .rail-filter {
+    margin: 0 0 0.25rem;
+    height: 1.75rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8125rem;
+  }
+  .rail-filter:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .rail-none {
+    margin: 0.25rem 0.5rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
   .project .label {
     overflow: hidden;
     text-overflow: ellipsis;

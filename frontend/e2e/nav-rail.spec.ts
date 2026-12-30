@@ -69,6 +69,20 @@ test.describe("wide viewport", () => {
     await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
   });
 
+  test("the active project's view list folds, and the project list filters", async ({ page }) => {
+    await openFreshBoard(page);
+    const backlog = rail(page).getByRole("button", { name: "Backlog" });
+    await expect(backlog).toBeVisible();
+
+    await rail(page).getByRole("button", { name: /^Collapse / }).click();
+    await expect(backlog).toHaveCount(0);
+    await page.reload();
+    await expect(rail(page).getByRole("button", { name: /^Expand / })).toBeVisible();
+    await expect(backlog).toHaveCount(0);
+    await rail(page).getByRole("button", { name: /^Expand / }).click();
+    await expect(backlog).toBeVisible();
+  });
+
   test("Home and Needs you are cross-project entries", async ({ page }) => {
     await openFreshBoard(page);
     await rail(page).getByRole("button", { name: "Home", exact: true }).click();
