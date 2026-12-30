@@ -33,15 +33,15 @@
      the cost of the literal M3 tier name not matching across schemes. The
      explicit [data-theme="light"] selector lets the in-app toggle force light
      even when the OS prefers dark (it wins over the media query below). */
-  --bg: #f7faf8;
-  --col-bg: #f2f4f2;
+  --bg: #fafaf9;
+  --col-bg: #f4f4f2;
   --card-bg: #ffffff;
-  --surface-2: #f2f4f2;
-  --border: #bec9c6;
-  --text: #191c1b;
-  --muted: #3f4947;
-  --accent: #006a61;
-  --accent-soft: #73f8e7;
+  --surface-2: #f4f4f2;
+  --border: #e6e6e3;
+  --text: #1b1c1e;
+  --muted: #6b6f76;
+  --accent: #0f766e;
+  --accent-soft: #e0f2ef;
   /* on-primary / on-error (KAN-1090 new tokens) — the M3 pairing rule requires
      the content colour paired with a role, not an assumed white: a generated
      dark-mode primary/error is often a LIGHT tone, which white text on top of
@@ -106,9 +106,9 @@
      dark leans relatively more on the tint to signal depth. */
   --elevation-0-shadow: none;
   --elevation-0-surface: var(--card-bg);
-  --elevation-1-shadow: 0 1px 2px rgba(20, 25, 30, 0.05), 0 1px 3px rgba(20, 25, 30, 0.09);
+  --elevation-1-shadow: 0 1px 2px rgba(20, 25, 30, 0.04);
   --elevation-1-surface: color-mix(in srgb, var(--accent) 5%, var(--card-bg));
-  --elevation-2-shadow: 0 1px 2px rgba(20, 25, 30, 0.06), 0 4px 10px -4px rgba(20, 25, 30, 0.16);
+  --elevation-2-shadow: 0 1px 3px rgba(20, 25, 30, 0.06);
   --elevation-2-surface: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
   --elevation-3-shadow: 0 1px 3px rgba(20, 25, 30, 0.08), 0 10px 22px -10px rgba(20, 25, 30, 0.24);
   --elevation-3-surface: color-mix(in srgb, var(--accent) 11%, var(--card-bg));
@@ -172,16 +172,16 @@
        use different M3 tier names per scheme); generated together so
        light/dark are algorithmically consistent rather than two independently
        hand-tuned palettes. */
-    --bg: #101413;
-    --col-bg: #1d2020;
-    --card-bg: #323535;
-    --surface-2: #1d2020;
-    --border: #3f4947;
-    --text: #e0e3e1;
-    --muted: #bec9c6;
-    --accent: #52dbcb;
-    --accent-soft: #005049;
-    --on-accent: #003732;
+    --bg: #151617;
+    --col-bg: #1a1b1d;
+    --card-bg: #1d1e20;
+    --surface-2: #1a1b1d;
+    --border: #2c2e31;
+    --text: #e8e9ea;
+    --muted: #9a9ea6;
+    --accent: #5eead4;
+    --accent-soft: #12403b;
+    --on-accent: #04201c;
     --agent: #aecae6;
     --agent-soft: #2e4961;
     --success: #4ade80;
@@ -237,16 +237,16 @@
   color-scheme: dark;
   /* M3 role palette, dark scheme (forced by the in-app toggle) — identical
      values to the prefers-color-scheme block above; see its comment. */
-  --bg: #101413;
-  --col-bg: #1d2020;
-  --card-bg: #323535;
-  --surface-2: #1d2020;
-  --border: #3f4947;
-  --text: #e0e3e1;
-  --muted: #bec9c6;
-  --accent: #52dbcb;
-  --accent-soft: #005049;
-  --on-accent: #003732;
+  --bg: #151617;
+  --col-bg: #1a1b1d;
+  --card-bg: #1d1e20;
+  --surface-2: #1a1b1d;
+  --border: #2c2e31;
+  --text: #e8e9ea;
+  --muted: #9a9ea6;
+  --accent: #5eead4;
+  --accent-soft: #12403b;
+  --on-accent: #04201c;
   --agent: #aecae6;
   --agent-soft: #2e4961;
   --success: #4ade80;
@@ -340,12 +340,12 @@
   --type-title-large-weight: 400;
   --type-title-large-tracking: 0;
 
-  --type-title-medium-size: 1rem;
+  --type-title-medium-size: 0.9375rem;
   --type-title-medium-line-height: 1.5rem;
   --type-title-medium-weight: 500;
   --type-title-medium-tracking: 0.009375rem;
 
-  --type-title-small-size: 0.875rem;
+  --type-title-small-size: 0.8125rem;
   --type-title-small-line-height: 1.25rem;
   --type-title-small-weight: 500;
   --type-title-small-tracking: 0.00625rem;
@@ -355,17 +355,17 @@
   --type-body-large-weight: 400;
   --type-body-large-tracking: 0.03125rem;
 
-  --type-body-medium-size: 0.875rem;
+  --type-body-medium-size: 0.8125rem;
   --type-body-medium-line-height: 1.25rem;
   --type-body-medium-weight: 400;
-  --type-body-medium-tracking: 0.015625rem;
+  --type-body-medium-tracking: 0;
 
   --type-body-small-size: 0.75rem;
   --type-body-small-line-height: 1rem;
   --type-body-small-weight: 400;
   --type-body-small-tracking: 0.025rem;
 
-  --type-label-large-size: 0.875rem;
+  --type-label-large-size: 0.8125rem;
   --type-label-large-line-height: 1.25rem;
   --type-label-large-weight: 500;
   --type-label-large-tracking: 0.00625rem;
