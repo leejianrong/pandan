@@ -83,6 +83,22 @@ test.describe("wide viewport", () => {
     await expect(backlog).toBeVisible();
   });
 
+  test("a board filed in a folder appears under it, and the folder folds", async ({ page }) => {
+    const name = await openFreshBoard(page);
+    const boards = await (await page.request.get("/api/v1/boards")).json();
+    const mine = boards.find((b: { name: string }) => b.name === name);
+    const folder = `e2e-folder-${Date.now()}`;
+    const r = await page.request.patch(`/api/v1/boards/${mine.id}`, { data: { folder } });
+    expect(r.ok()).toBeTruthy();
+    await page.reload();
+
+    const header = rail(page).getByRole("button", { name: new RegExp(folder) });
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    await expect(rail(page).getByRole("button", { name, exact: true })).toBeVisible();
+    await header.click();
+    await expect(rail(page).getByRole("button", { name, exact: true })).toHaveCount(0);
+  });
+
   test("Home and Needs you are cross-project entries", async ({ page }) => {
     await openFreshBoard(page);
     await rail(page).getByRole("button", { name: "Home", exact: true }).click();

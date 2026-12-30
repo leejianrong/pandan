@@ -324,8 +324,10 @@ def update_board(
     background: str | None = None,
     cuttlefish_url: str | None = None,
     kaya_url: str | None = None,
+    folder: str | None = None,
 ) -> dict[str, Any]:
     """Update a board's settings (only the arguments you pass are changed): ``name``;
+    ``folder`` (a sidebar group name; ``""`` takes the board out of its folder);
     ``cuttlefish_url`` / ``kaya_url`` (http(s) links to the project's Cuttlefish project and
     Kaya workspace; ``""`` clears);
     ``logo`` (one emoji or an http(s) image URL) and ``background`` (a palette token) style
@@ -367,6 +369,7 @@ def update_board(
         background=background,
         cuttlefish_url=cuttlefish_url,
         kaya_url=kaya_url,
+        folder=folder,
     )
 
 

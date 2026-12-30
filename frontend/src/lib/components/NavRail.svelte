@@ -9,6 +9,7 @@
     Briefcase,
     ChevronDown,
     ChevronRight,
+    Folder,
     Hand,
     KeyRound,
     Layers,
@@ -102,6 +103,28 @@
     }
   }
 
+  // Folders (PAN-299): a board's `folder` names its group; closed ones are remembered.
+  const FOLDER_KEY = "pandan.navFoldersClosed";
+  function loadClosed(): Set<string> {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLDER_KEY) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  }
+  let closedFolders = $state(loadClosed());
+  function toggleFolder(name: string) {
+    const next = new Set(closedFolders);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    closedFolders = next;
+    try {
+      localStorage.setItem(FOLDER_KEY, JSON.stringify([...next]));
+    } catch {
+      /* private mode */
+    }
+  }
+
   let filter = $state("");
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
@@ -109,6 +132,20 @@
     return boardStore.boards.filter(
       (b) => b.name.toLowerCase().includes(q) || (b.key ?? "").toLowerCase().includes(q),
     );
+  });
+
+  const groups = $derived.by(() => {
+    const byName = new Map<string, Board[]>();
+    const loose: Board[] = [];
+    for (const b of shown) {
+      const f = b.folder?.trim();
+      if (!f) loose.push(b);
+      else byName.set(f, [...(byName.get(f) ?? []), b]);
+    }
+    const folders = [...byName.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, boards]) => ({ name, boards }));
+    return { folders, loose };
   });
 
   const hidden = $derived(!wide && !open);
@@ -139,45 +176,7 @@
   <div class="nav-scrim" class:open onclick={onClose} aria-hidden="true"></div>
 {/if}
 
-<nav
-  class="nav-rail"
-  class:wide
-  class:open
-  class:collapsed={wide && !open}
-  aria-label="Views"
-  aria-hidden={hidden || (wide && !open)}
-  inert={hidden || (wide && !open)}
->
-  <button class="rail-item search" onclick={onSearch}>
-    <Search size={16} />
-    <span>Search</span>
-    <kbd>⌘K</kbd>
-  </button>
-
-  {#each global as item (item.id)}
-    {@const ItemIcon = item.icon}
-    <button
-      class="rail-item"
-      class:active={view === item.id}
-      aria-current={view === item.id ? "page" : undefined}
-      onclick={() => pick(item.id)}
-    >
-      <ItemIcon size={16} />
-      <span>{item.label}</span>
-    </button>
-  {/each}
-
-  <div class="rail-heading">Projects</div>
-  {#if boardStore.boards.length > 1}
-    <input
-      class="rail-filter"
-      type="search"
-      placeholder="Filter projects"
-      aria-label="Filter projects"
-      bind:value={filter}
-    />
-  {/if}
-  {#each shown as b (b.id)}
+{#snippet project(b: Board)}
     {@const current = b.id === boardStore.activeBoardId}
     {@const expanded = current && !folded.has(b.id)}
     <div class="project-row">
@@ -230,6 +229,68 @@
         {/each}
       </div>
     {/if}
+{/snippet}
+
+<nav
+  class="nav-rail"
+  class:wide
+  class:open
+  class:collapsed={wide && !open}
+  aria-label="Views"
+  aria-hidden={hidden || (wide && !open)}
+  inert={hidden || (wide && !open)}
+>
+  <button class="rail-item search" onclick={onSearch}>
+    <Search size={16} />
+    <span>Search</span>
+    <kbd>⌘K</kbd>
+  </button>
+
+  {#each global as item (item.id)}
+    {@const ItemIcon = item.icon}
+    <button
+      class="rail-item"
+      class:active={view === item.id}
+      aria-current={view === item.id ? "page" : undefined}
+      onclick={() => pick(item.id)}
+    >
+      <ItemIcon size={16} />
+      <span>{item.label}</span>
+    </button>
+  {/each}
+
+  <div class="rail-heading">Projects</div>
+  {#if boardStore.boards.length > 1}
+    <input
+      class="rail-filter"
+      type="search"
+      placeholder="Filter projects"
+      aria-label="Filter projects"
+      bind:value={filter}
+    />
+  {/if}
+  {#each groups.folders as g (g.name)}
+    {@const isOpen = filter.trim() !== "" || !closedFolders.has(g.name)}
+    <button
+      class="rail-item folder"
+      aria-expanded={isOpen}
+      onclick={() => toggleFolder(g.name)}
+    >
+      {#if isOpen}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
+      <Folder size={15} />
+      <span class="label">{g.name}</span>
+      <span class="folder-count">{g.boards.length}</span>
+    </button>
+    {#if isOpen}
+      <div class="in-folder">
+        {#each g.boards as b (b.id)}
+          {@render project(b)}
+        {/each}
+      </div>
+    {/if}
+  {/each}
+  {#each groups.loose as b (b.id)}
+    {@render project(b)}
   {/each}
   {#if filter && shown.length === 0}
     <p class="rail-none">No project matches</p>
@@ -383,6 +444,26 @@
 
   .project-row {
     position: relative;
+  }
+  .rail-item.folder {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .rail-item.folder .label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .folder-count {
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+  .in-folder {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding-left: 0.6rem;
   }
   .project-row .project {
     padding-right: 1.6rem;

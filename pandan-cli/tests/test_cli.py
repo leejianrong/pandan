@@ -2196,7 +2196,7 @@ def test_board_update_sends_only_the_flags_passed(monkeypatch, env):
             "outbound_webhook_enabled": None,
             "workspace_id": None,
             "logo": None, "background": None,
-"cuttlefish_url": None, "kaya_url": None,
+"cuttlefish_url": None, "kaya_url": None, "folder": None,
         }),
     ]
 
@@ -2224,7 +2224,7 @@ def test_board_update_carries_the_whole_outbound_webhook_trio(monkeypatch, env):
             "outbound_webhook_enabled": True,
             "workspace_id": None,
             "logo": None, "background": None,
-"cuttlefish_url": None, "kaya_url": None,
+"cuttlefish_url": None, "kaya_url": None, "folder": None,
         }),
     ]
 
@@ -2305,7 +2305,7 @@ def test_board_update_autosync_does_not_disturb_the_webhook_trio(monkeypatch, en
             "outbound_webhook_enabled": None,
             "workspace_id": None,
             "logo": None, "background": None,
-"cuttlefish_url": None, "kaya_url": None,
+"cuttlefish_url": None, "kaya_url": None, "folder": None,
         }),
     ]
 
@@ -2326,6 +2326,7 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "--default-risk", "high",
         "--logo", "🧪",
         "--background", "sky",
+        "--folder", "Work",
         "--cuttlefish-url", "https://cf.example/p/1",
         "--kaya-url", "https://kaya.example/w/2",
         "--autosync-enabled",
@@ -2351,6 +2352,7 @@ def test_board_update_covers_every_boardupdate_field(monkeypatch, env):
         "background",
         "cuttlefish_url",
         "kaya_url",
+        "folder",
     }
     assert sent["key"] == "PDN"
     assert sent["workspace_id"] == 9

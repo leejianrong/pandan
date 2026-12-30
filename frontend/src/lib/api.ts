@@ -335,6 +335,8 @@ export interface Board {
   // Tile styling (PAN-232): an emoji or image URL, and a palette token.
   logo?: string | null;
   background?: string | null;
+  // Sidebar folder (PAN-299): a group name, null when the board is in none.
+  folder?: string | null;
   // Links to the project in Cuttlefish and Kaya (PAN-264); null hides the icon.
   cuttlefish_url?: string | null;
   kaya_url?: string | null;
@@ -382,6 +384,8 @@ export interface BoardUpdate {
   // Project links (PAN-264): null clears.
   cuttlefish_url?: string | null;
   kaya_url?: string | null;
+  // Sidebar folder (PAN-299): null or blank takes the board out of its folder.
+  folder?: string | null;
 }
 
 export interface EpicUpdate {

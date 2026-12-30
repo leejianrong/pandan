@@ -34,6 +34,8 @@
   // Links to the project in Cuttlefish and Kaya (PAN-264); empty clears.
   let cuttlefishUrl = $state("");
   let kayaUrl = $state("");
+  // The sidebar folder the project is filed under (PAN-299); empty = none.
+  let folder = $state("");
   const lifecycleOptions: SelectOption[] = BOARD_LIFECYCLES.map((v) => ({
     value: v,
     label: v[0].toUpperCase() + v.slice(1),
@@ -102,6 +104,7 @@
     dodStrict = b?.dod_strict ?? false;
     cuttlefishUrl = b?.cuttlefish_url ?? "";
     kayaUrl = b?.kaya_url ?? "";
+    folder = b?.folder ?? "";
     mode = "renaming";
   }
   function cancel() {
@@ -140,7 +143,7 @@
         await editBoard(b.id, trimmed, workspaceId ? Number(workspaceId) : null, lifecycle, {
           items,
           strict: dodStrict,
-        }, { cuttlefish: cuttlefishUrl, kaya: kayaUrl });
+        }, { cuttlefish: cuttlefishUrl, kaya: kayaUrl }, folder);
         cancel();
       } finally {
         busy = false;
@@ -201,6 +204,7 @@
         <label class="dod-strict">
           <input type="checkbox" bind:checked={dodStrict} /> Block moving to Done until checked
         </label>
+        <TextInput placeholder="Sidebar folder (optional)" bind:value={folder} aria-label="Folder" />
         <TextInput
           type="url"
           placeholder="Cuttlefish project URL"

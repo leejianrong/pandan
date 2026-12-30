@@ -372,8 +372,11 @@ class PandanClient:
         background: str | None = None,
         cuttlefish_url: str | None = None,
         kaya_url: str | None = None,
+        folder: str | None = None,
     ) -> dict[str, Any]:
         """PATCH a board's settings — only the arguments you pass are sent.
+
+        ``folder`` (PAN-299) files the board under a sidebar group; ``""`` takes it out.
 
         ``logo``/``background`` (PAN-232) style the tile; pass ``""`` to clear one
         (sent as an explicit ``null``). ``cuttlefish_url``/``kaya_url`` (PAN-264) link the
@@ -413,9 +416,10 @@ class PandanClient:
                 "background": background,
                 "cuttlefish_url": cuttlefish_url,
                 "kaya_url": kaya_url,
+                "folder": folder,
             }
         )
-        for style in ("logo", "background", "cuttlefish_url", "kaya_url"):
+        for style in ("logo", "background", "cuttlefish_url", "kaya_url", "folder"):
             if payload.get(style) == "":
                 payload[style] = None
         return self._request("PATCH", f"/boards/{board_id}", json=payload).json()

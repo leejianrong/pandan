@@ -2992,11 +2992,12 @@ def _cmd_board_update(client: PandanClient, config: Config, args: argparse.Names
         "background": args.background,
         "cuttlefish_url": args.cuttlefish_url,
         "kaya_url": args.kaya_url,
+        "folder": args.folder,
     }
     if all(value is None for value in fields.values()):
         raise CliError(
             "nothing to update (pass --name / --key / --lifecycle / --default-risk / --workspace / "
-            "--logo / --background / --cuttlefish-url / --kaya-url / "
+            "--logo / --background / --folder / --cuttlefish-url / --kaya-url / "
             "--dod / --clear-dod / --dod-strict|--no-dod-strict / "
             "--autosync-enabled|-disabled / "
             "--autosync-advance-to-done|--no-autosync-advance-to-done / "
@@ -4672,6 +4673,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_board_update.add_argument(
         "--background", help="tile background: a palette token such as sky (\"\" clears it)"
+    )
+    p_board_update.add_argument(
+        "--folder", help="sidebar folder to file the board under (\"\" takes it out)"
     )
     p_board_update.add_argument(
         "--cuttlefish-url", dest="cuttlefish_url",

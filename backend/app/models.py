@@ -131,6 +131,9 @@ class Board(Base):
     # (``app.palette.LABEL_PALETTE``). Both nullable; no uploads.
     logo: Mapped[str | None] = mapped_column(String(500), nullable=True)
     background: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Sidebar folder (PAN-299): a free-text group name, one level, owner-scoped by being
+    # per-board. Null = not in a folder. No folder table: renaming is a bulk update.
+    folder: Mapped[str | None] = mapped_column(String(60), nullable=True)
     # Where this project lives in the sibling apps (PAN-264): http(s) URLs, both nullable.
     cuttlefish_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     kaya_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)

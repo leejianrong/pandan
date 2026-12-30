@@ -779,6 +779,7 @@ def test_update_board_advertises_every_boardupdate_field():
         "background",
         "cuttlefish_url",
         "kaya_url",
+        "folder",
     }
 
 

@@ -252,6 +252,7 @@ def create_board(
             default_risk=payload.default_risk.value,
             logo=payload.logo,
             background=payload.background,
+            folder=payload.folder,
             cuttlefish_url=payload.cuttlefish_url,
             kaya_url=payload.kaya_url,
         )
@@ -511,6 +512,7 @@ def boards_summary(
             kaya_url=b.kaya_url,
             logo=b.logo,
             background=b.background,
+            folder=b.folder,
             counts=counts[b.id],
             blocked=blocked.get(b.id, 0),
             needs_human=needs_human.get(b.id, 0),
