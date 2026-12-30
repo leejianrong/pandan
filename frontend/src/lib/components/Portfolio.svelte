@@ -83,19 +83,36 @@
     return /^https?:\/\//.test(s);
   }
 
+  function greeting(): string {
+    const h = new Date().getHours();
+    return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  }
+  const needCount = $derived(rows.filter((r) => r.needs_human > 0 || r.overdue_decisions > 0).length);
+
+  // Done share of a project's cards, for the thin progress bar on its row.
+  function donePct(b: BoardSummary): number {
+    const total = Object.values(b.counts).reduce((a, n) => a + n, 0);
+    return total === 0 ? 0 : Math.round(((b.counts.done ?? 0) / total) * 100);
+  }
+
   async function open(id: number) {
     await setActiveBoard(id);
     navigate();
   }
 </script>
 
-<div class="page">
-  <div class="page-head">
-    <div>
-      <h2>Home</h2>
-      <p class="page-sub">Every project, the ones that need you first.</p>
-    </div>
-  </div>
+<div class="page home">
+  <header class="home-head">
+    <h2 class="home-eyebrow">Home</h2>
+    <p class="home-greeting">{greeting()}</p>
+    {#if !loading && !error}
+      <p class="home-summary">
+        {rows.length} {rows.length === 1 ? "project" : "projects"}{#if needCount > 0}
+          · <strong>{needCount} {needCount === 1 ? "needs" : "need"} you</strong>{:else}
+          · nothing is waiting on you{/if}
+      </p>
+    {/if}
+  </header>
 
   <NeedsYou embedded />
 
@@ -105,16 +122,23 @@
       <div class="home-recent-row">
         {#each recent as b (b.id)}
           <button type="button" class="home-recent-tile" onclick={() => open(b.id)}>
-            <span class="home-logo" style={b.background ? `background:${labelColor(b.background)};color:#fff` : ""}>
+            <span
+              class="home-cover"
+              aria-hidden="true"
+              style={b.background ? `--cover:${labelColor(b.background)}` : ""}
+            ></span>
+            <span class="home-logo lg" style={b.background ? `background:${labelColor(b.background)};color:#fff` : ""}>
               {#if b.logo && isUrl(b.logo)}<img src={b.logo} alt="" />{:else if b.logo}{b.logo}{:else}{b.name.charAt(0).toUpperCase()}{/if}
             </span>
             <span class="home-recent-name">{b.name}</span>
+            <span class="home-recent-meta">{ago(b.last_activity_at)}</span>
           </button>
         {/each}
       </div>
     </section>
   {/if}
 
+  <h3 class="home-heading all">All projects</h3>
   <div class="portfolio-filters" role="group" aria-label="Lifecycle filter">
     {#each BOARD_LIFECYCLES as state (state)}
       <label class="portfolio-filter">
@@ -168,8 +192,9 @@
                 </span>
               {/each}
             </span>
-            <span class="portfolio-counts" title="to do / in progress / done">
-              {b.counts.todo ?? 0} · {b.counts.in_progress ?? 0} · {b.counts.done ?? 0}
+            <span class="portfolio-progress" title="{b.counts.todo ?? 0} to do · {b.counts.in_progress ?? 0} in progress · {b.counts.done ?? 0} done">
+              <span class="bar"><span class="fill" style="width:{donePct(b)}%"></span></span>
+              <span class="portfolio-counts">{donePct(b)}%</span>
             </span>
             <span class="portfolio-meta">
               {b.current_cycle ? b.current_cycle.name : "no sprint"} · {ago(b.last_activity_at)}
@@ -192,51 +217,107 @@
 </div>
 
 <style>
+  .home {
+    max-width: 56rem;
+    margin: 0 auto;
+    padding-top: 1.5rem;
+  }
+  .home-head {
+    margin-bottom: 1.75rem;
+  }
+  .home-eyebrow {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .home-greeting {
+    margin: 0.2rem 0 0;
+    font-size: 2rem;
+    line-height: 2.4rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .home-summary {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+  }
+  .home-summary strong {
+    color: var(--text);
+    font-weight: 600;
+  }
   .home-heading {
-    margin: 0 0 0.5rem;
-    font-size: 0.8rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--muted);
+  }
+  .home-heading.all {
+    margin-top: 1.75rem;
   }
   .home-recent {
     margin-bottom: 1.25rem;
   }
   .home-recent-row {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-    gap: 0.6rem;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: 0.75rem;
   }
   .home-recent-tile {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.6rem;
-    padding: 0.75rem;
+    gap: 0.15rem;
+    padding: 0 0.85rem 0.8rem;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--card-bg);
     color: var(--text);
     font: inherit;
-    font-weight: 600;
     text-align: left;
     cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.12s ease, background 0.12s ease;
   }
   .home-recent-tile:hover {
-    background: var(--state-hover);
+    border-color: color-mix(in srgb, var(--text) 22%, var(--border));
+  }
+  .home-recent-tile:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .home-cover {
+    align-self: stretch;
+    height: 3.25rem;
+    margin: 0 -0.85rem 0;
+    background: color-mix(in srgb, var(--cover, var(--accent)) 28%, var(--card-bg));
+  }
+  .home-recent-tile .home-logo {
+    margin-top: -1rem;
+    margin-bottom: 0.4rem;
+    border: 2px solid var(--card-bg);
   }
   .home-recent-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 100%;
+    font-weight: 600;
+  }
+  .home-recent-meta {
+    font-size: 0.75rem;
+    color: var(--muted);
   }
   .home-logo {
     flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.6rem;
+    height: 1.6rem;
     border-radius: 6px;
     background: var(--muted);
     color: var(--card-bg);
@@ -244,9 +325,98 @@
     font-weight: 700;
     overflow: hidden;
   }
+  .home-logo.lg {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 8px;
+    font-size: 1rem;
+  }
   .home-logo img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* The project list: quiet rows, a thin progress bar, pills only when something is up. */
+  .portfolio-list {
+    gap: 0.35rem;
+  }
+  .portfolio-row {
+    grid-template-columns: minmax(10rem, 2fr) 3fr minmax(6rem, 1fr) minmax(9rem, 1.2fr);
+    padding: 0.6rem 0.85rem;
+    border-radius: 10px;
+    box-shadow: none;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+  .portfolio-row:hover {
+    border-color: color-mix(in srgb, var(--text) 22%, var(--border));
+  }
+  .portfolio-name {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+  .portfolio-flag {
+    border: 0;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .portfolio-flag.warn {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+  .portfolio-flag.danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+  .portfolio-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .portfolio-meta {
+    text-align: right;
+  }
+  .portfolio-filters {
+    gap: 0.4rem;
+    margin: 0 0 0.75rem;
+  }
+  .portfolio-filter {
+    padding: 0.15rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .portfolio-filter:has(input:checked) {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+  @media (max-width: 720px) {
+    .home {
+      padding-top: 0.5rem;
+    }
+    .home-greeting {
+      font-size: 1.6rem;
+    }
+    .portfolio-row {
+      grid-template-columns: 1fr;
+    }
+    .portfolio-meta {
+      text-align: left;
+    }
   }
 </style>
