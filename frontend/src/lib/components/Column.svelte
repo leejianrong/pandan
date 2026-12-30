@@ -8,6 +8,7 @@
   import { kbd } from "../keyboard.svelte";
   import Card from "./Card.svelte";
   import CardForm from "./CardForm.svelte";
+  import StatusIcon from "./StatusIcon.svelte";
   import Confetti from "./Confetti.svelte";
 
   let {
@@ -83,7 +84,7 @@
   ontouchstartcapture={guardFormPress}
 >
   <header class="column-head">
-    <span class="status-dot" aria-hidden="true"></span>
+    <StatusIcon category={categoryOf(column)} />
     <h2>{label}</h2>
     <span class="count">{items.length}</span>
   </header>
