@@ -107,15 +107,15 @@
   --elevation-0-shadow: none;
   --elevation-0-surface: var(--card-bg);
   --elevation-1-shadow: 0 1px 2px rgba(20, 25, 30, 0.04);
-  --elevation-1-surface: color-mix(in srgb, var(--accent) 5%, var(--card-bg));
+  --elevation-1-surface: var(--card-bg);
   --elevation-2-shadow: 0 1px 3px rgba(20, 25, 30, 0.06);
-  --elevation-2-surface: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
-  --elevation-3-shadow: 0 1px 3px rgba(20, 25, 30, 0.08), 0 10px 22px -10px rgba(20, 25, 30, 0.24);
-  --elevation-3-surface: color-mix(in srgb, var(--accent) 11%, var(--card-bg));
+  --elevation-2-surface: var(--card-bg);
+  --elevation-3-shadow: 0 1px 2px rgba(20, 25, 30, 0.06), 0 8px 20px -8px rgba(20, 25, 30, 0.2);
+  --elevation-3-surface: var(--card-bg);
   --elevation-4-shadow: 0 2px 4px rgba(20, 25, 30, 0.09), 0 14px 28px -12px rgba(20, 25, 30, 0.28);
-  --elevation-4-surface: color-mix(in srgb, var(--accent) 12%, var(--card-bg));
+  --elevation-4-surface: var(--card-bg);
   --elevation-5-shadow: 0 3px 5px rgba(20, 25, 30, 0.1), 0 20px 38px -14px rgba(20, 25, 30, 0.34);
-  --elevation-5-surface: color-mix(in srgb, var(--accent) 14%, var(--card-bg));
+  --elevation-5-surface: var(--card-bg);
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   /* M3 shape scale (M8 M3-3, KAN-1092) — replaces the old ad hoc --radius (8px) /
      --radius-lg (14px) with the full seven-step scale below, then every
@@ -202,15 +202,15 @@
     --elevation-0-shadow: none;
     --elevation-0-surface: var(--card-bg);
     --elevation-1-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --elevation-1-surface: color-mix(in srgb, var(--accent) 6%, var(--card-bg));
+    --elevation-1-surface: var(--card-bg);
     --elevation-2-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.5);
-    --elevation-2-surface: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
+    --elevation-2-surface: var(--card-bg);
     --elevation-3-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6);
-    --elevation-3-surface: color-mix(in srgb, var(--accent) 14%, var(--card-bg));
+    --elevation-3-surface: var(--card-bg);
     --elevation-4-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.65);
-    --elevation-4-surface: color-mix(in srgb, var(--accent) 16%, var(--card-bg));
+    --elevation-4-surface: var(--card-bg);
     --elevation-5-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.7);
-    --elevation-5-surface: color-mix(in srgb, var(--accent) 18%, var(--card-bg));
+    --elevation-5-surface: var(--card-bg);
     --scrim: rgba(0, 0, 0, 0.62);
 
     /* Label palette (V62, KAN-983) — the seven hues a label may be coloured with.
@@ -263,15 +263,15 @@
   --elevation-0-shadow: none;
   --elevation-0-surface: var(--card-bg);
   --elevation-1-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --elevation-1-surface: color-mix(in srgb, var(--accent) 6%, var(--card-bg));
+  --elevation-1-surface: var(--card-bg);
   --elevation-2-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.5);
-  --elevation-2-surface: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
+  --elevation-2-surface: var(--card-bg);
   --elevation-3-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.6);
-  --elevation-3-surface: color-mix(in srgb, var(--accent) 14%, var(--card-bg));
+  --elevation-3-surface: var(--card-bg);
   --elevation-4-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.65);
-  --elevation-4-surface: color-mix(in srgb, var(--accent) 16%, var(--card-bg));
+  --elevation-4-surface: var(--card-bg);
   --elevation-5-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.7);
-  --elevation-5-surface: color-mix(in srgb, var(--accent) 18%, var(--card-bg));
+  --elevation-5-surface: var(--card-bg);
   --scrim: rgba(0, 0, 0, 0.62);
 
   /* Label palette (V62, KAN-983) — the seven hues a label may be coloured with.
@@ -393,9 +393,9 @@ body {
 .topbar {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 0.75rem 1.5rem;
-  background: var(--card-bg);
+  gap: 1rem;
+  padding: 0.45rem 1rem;
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
@@ -1340,11 +1340,11 @@ button.danger:active {
 button {
   font: inherit;
   cursor: pointer;
-  border-radius: var(--shape-full);
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--card-bg);
   color: var(--text);
-  padding: 0.4rem 0.8rem;
+  padding: 0.3rem 0.7rem;
 }
 /* Every plain <button> had NO hover/focus/pressed state at all before this
    slice — the single biggest gap the M3-5 audit found. Layered over
@@ -1681,7 +1681,7 @@ button.primary:disabled {
   width: min(760px, 100%);
   background: var(--elevation-3-surface);
   border: 1px solid var(--border);
-  border-radius: var(--shape-extra-large);
+  border-radius: var(--shape-medium);
   box-shadow: var(--elevation-3-shadow);
   overflow: hidden;
   display: flex;
@@ -2751,11 +2751,11 @@ button.primary:disabled {
   line-height: var(--type-label-large-line-height);
   font-weight: var(--type-label-large-weight);
   letter-spacing: var(--type-label-large-tracking);
-  padding: 0.45rem 0.55rem;
+  padding: 0.3rem 0.5rem;
   border: none;
   background: none;
   text-align: left;
-  border-radius: var(--shape-extra-small);
+  border-radius: 6px;
   color: var(--text);
   cursor: pointer;
   user-select: none;
@@ -2943,7 +2943,7 @@ button.primary:disabled {
   width: 100%;
   background: var(--elevation-3-surface);
   border: 1px solid var(--border);
-  border-radius: var(--shape-extra-large);
+  border-radius: var(--shape-medium);
   box-shadow: var(--elevation-3-shadow);
   overflow: hidden;
 }
