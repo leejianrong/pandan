@@ -38,7 +38,7 @@ test("a second user cannot see or touch the first user's board", async ({ browse
   await expect(pageB.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
 
   // UI: B's board switcher does not list A's board.
-  await expect(pageB.locator(".board-switcher")).not.toContainText(boardA);
+  await expect(pageB.getByRole("navigation", { name: "Views" })).not.toContainText(boardA);
 
   // API: B is forbidden from reading A's board or its cards, and B's own board
   // list omits A's board entirely (owner-scoped).

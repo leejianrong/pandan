@@ -15,7 +15,7 @@ create before you can start.
 
 ## Creating another
 
-Use the board switcher in the top bar, or the command palette (++ctrl+k++ then "Jump to board"). From
+Use the **+** beside Projects in the sidebar, or the command palette (++ctrl+k++ then "Jump to board"). From
 the CLI:
 
 ```bash
@@ -37,7 +37,7 @@ does not span them.
 
 ## Switching
 
-The board switcher in the top bar lists the boards you can reach. Your choice is remembered locally, so
+The Projects list in the sidebar lists the boards you can reach. Your choice is remembered locally, so
 you come back to the same board next time.
 
 !!! tip "Tell the CLI and your agents which board too"

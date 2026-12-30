@@ -4,6 +4,7 @@ import {
   cleanupE2eBoards,
   login,
   pickSelect,
+  switchBoard,
   uniqueTitle,
 } from "./helpers";
 
@@ -92,7 +93,7 @@ test("a past-due sprint prompts to close and rolls unfinished cards on", async (
   });
 
   await page.goto("/?view=board");
-  await pickSelect(page, page, "Switch board", board.name);
+  await switchBoard(page, board.name);
   const banner = page.getByRole("status").filter({ hasText: "is still open" });
   await expect(banner).toContainText(old.name);
   await banner.getByRole("button", { name: /Close and move unfinished cards/ }).click();

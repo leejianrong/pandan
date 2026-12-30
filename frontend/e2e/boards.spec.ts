@@ -5,7 +5,7 @@ import {
   createBoardViaSwitcher,
   createCard,
   login,
-  pickSelect,
+  switchBoard,
   uniqueTitle,
 } from "./helpers";
 
@@ -30,7 +30,7 @@ test("a card on one board does not appear on another, across reload", async ({ p
   await expect(cardInColumn(page, "Todo", cardTitle)).toBeVisible();
 
   // Switch to board A — board B's card must not appear.
-  await pickSelect(page, page, "Switch board", boardA);
+  await switchBoard(page, boardA);
   await expect(cardInColumn(page, "Todo", cardTitle)).toHaveCount(0);
 
   // Reload: server-authoritative + persisted selection keeps us on board A, still
@@ -40,6 +40,6 @@ test("a card on one board does not appear on another, across reload", async ({ p
   await expect(cardInColumn(page, "Todo", cardTitle)).toHaveCount(0);
 
   // Switch to board B — its card is there and survived the reload.
-  await pickSelect(page, page, "Switch board", boardB);
+  await switchBoard(page, boardB);
   await expect(cardInColumn(page, "Todo", cardTitle)).toBeVisible();
 });

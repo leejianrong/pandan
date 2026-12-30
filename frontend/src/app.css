@@ -3676,3 +3676,40 @@ button.primary:disabled {
 .pr-state[data-state="merged"] { color: var(--accent, #6f42c1); }
 .pr-state[data-state="closed"] { color: var(--danger, #b3261e); }
 .pr-state[data-state="open"] { color: var(--success, #1a7f37); }
+
+/* Top-bar breadcrumb: the project, then the view. */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  font-size: var(--type-body-medium-size);
+}
+.crumb-project {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 14rem;
+}
+.crumb-sep {
+  color: var(--muted);
+}
+.crumb-view {
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* Role pill for a shared board (KAN-15): you're a member, not the owner. */
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--shape-full);
+  font-size: var(--type-label-small-size);
+  line-height: var(--type-label-small-line-height);
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--agent);
+  background: var(--agent-soft);
+  white-space: nowrap;
+}

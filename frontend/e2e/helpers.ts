@@ -54,14 +54,29 @@ export async function login(page: Page, email = E2E_USER.email): Promise<void> {
   }
 }
 
-// Create a board via the top-bar switcher (creating switches to it) and wait for
-// the board view to settle. Returns the name used.
+// The sidebar (PAN-293) holds the project list and the board actions. On a narrow
+// viewport it is a drawer, so open it before reaching in.
+export const railOf = (page: Page) => page.getByRole("navigation", { name: "Views" });
+export async function ensureRailOpen(page: Page): Promise<void> {
+  const toggle = page.getByRole("button", { name: "Toggle menu" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
+// Make a board the active one by clicking it in the sidebar's project list.
+export async function switchBoard(page: Page, name: string): Promise<void> {
+  await ensureRailOpen(page);
+  await railOf(page).getByRole("button", { name, exact: true }).click();
+}
+
+// Create a board from the sidebar's "New board" button (creating switches to it)
+// and wait for the board view to settle. Returns the name used.
 export async function createBoardViaSwitcher(page: Page, name: string): Promise<string> {
-  const switcher = page.locator(".board-switcher");
-  await switcher.getByRole("button", { name: "New board" }).click();
-  await page.getByLabel("Board name").fill(name);
-  await switcher.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.getByLabel("Switch board", { exact: true })).toBeVisible();
+  await ensureRailOpen(page);
+  await railOf(page).getByRole("button", { name: "New board" }).click();
+  const dialog = page.getByRole("dialog", { name: "New board" });
+  await dialog.getByLabel("Board name").fill(name);
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "Todo", exact: true })).toBeVisible();
   return name;
 }
