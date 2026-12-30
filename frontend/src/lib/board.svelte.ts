@@ -125,6 +125,11 @@ function readPersistedActiveBoard(): number | null {
   return raw ? Number(raw) : null;
 }
 
+// A request from the sidebar for one of the board dialogs (BoardDialogs.svelte takes it).
+export const boardUi = $state<{ request: null | "create" | "rename" | "delete" | "columns" }>({
+  request: null,
+});
+
 export function activeBoard(): Board | null {
   return boardStore.boards.find((b) => b.id === boardStore.activeBoardId) ?? null;
 }

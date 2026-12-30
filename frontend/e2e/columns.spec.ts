@@ -10,7 +10,7 @@ test("add and rename a column from the editor; the board updates without reload"
 }) => {
   await openFreshBoard(page);
 
-  await page.getByRole("button", { name: "Board actions" }).click();
+  await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Board actions" }).click();
   await page.getByRole("menuitem", { name: "Edit columns" }).click();
   const dialog = page.getByRole("dialog", { name: "Board columns" });
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Briefcase, Hand, KeyRound, Keyboard, LogOut, Menu, Moon, Search, Settings, Sun, UsersRound } from "lucide-svelte";
+  import { Briefcase, Hand, KeyRound, Keyboard, LogOut, Menu, NotebookText, ExternalLink, Moon, Search, Settings, Sun, UsersRound } from "lucide-svelte";
   import Activity from "./lib/components/Activity.svelte";
   import Backlog from "./lib/components/Backlog.svelte";
   import Board from "./lib/components/Board.svelte";
@@ -10,7 +10,7 @@
   import Labels from "./lib/components/Labels.svelte";
   import Inbox from "./lib/components/Inbox.svelte";
   import Landing from "./lib/components/Landing.svelte";
-  import BoardSwitcher from "./lib/components/BoardSwitcher.svelte";
+  import BoardDialogs from "./lib/components/BoardDialogs.svelte";
   import CommandPalette from "./lib/components/CommandPalette.svelte";
   import DeviceApproval from "./lib/components/DeviceApproval.svelte";
   import NavRail from "./lib/components/NavRail.svelte";
@@ -24,7 +24,7 @@
   import ShortcutsHelp from "./lib/components/ShortcutsHelp.svelte";
   import { DropdownMenu } from "./lib/components/ui";
   import type { MenuItem } from "./lib/components/ui";
-  import { refetch, refetchBacklog, refetchBoards, refetchCycles, refetchEpics, refetchColumns, refetchLabels, refetchViews, setQuery } from "./lib/board.svelte";
+  import { activeBoard, refetch, refetchBacklog, refetchBoards, refetchCycles, refetchEpics, refetchColumns, refetchLabels, refetchViews, setQuery } from "./lib/board.svelte";
   import { refetchTokens } from "./lib/tokens.svelte";
   import { refetchWorkspaces } from "./lib/workspaces.svelte";
   import { startNotificationPolling, stopNotificationPolling } from "./lib/notifications.svelte";
@@ -67,6 +67,24 @@
   let wide = $state(startsWide);
   let railOpen = $state(startsWide && localStorage.getItem(SIDEBAR_KEY) !== "closed");
   let topbarH = $state(56);
+  // What the top bar's breadcrumb calls each view.
+  const PROJECT_VIEWS: Record<string, string> = {
+    board: "Board",
+    backlog: "Backlog",
+    dashboard: "Dashboard",
+    epics: "Epics",
+    labels: "Labels",
+    activity: "Activity",
+    members: "Members",
+    trash: "Trash",
+  };
+  const GLOBAL_VIEWS: Record<string, string> = {
+    portfolio: "Home",
+    "needs-you": "Needs you",
+    tokens: "Tokens",
+    workspaces: "Workspaces",
+    settings: "Settings",
+  };
   $effect(() => {
     const mq = window.matchMedia(WIDE_QUERY);
     const onChange = () => {
@@ -276,7 +294,24 @@
       <Menu size={18} />
     </button>
     <Brand />
-    <BoardSwitcher />
+    <nav class="crumbs" aria-label="Breadcrumb">
+      {#if PROJECT_VIEWS[view] && activeBoard()}
+        <span class="crumb-project">{activeBoard()?.name}</span>
+        {#if activeBoard()?.role && activeBoard()?.role !== "owner"}
+          <span class="role-badge" title="Shared board — you are a {activeBoard()?.role}">{activeBoard()?.role}</span>
+        {/if}
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <span class="crumb-view">{PROJECT_VIEWS[view]}</span>
+        {#if activeBoard()?.cuttlefish_url}
+          <a class="icon-btn" href={activeBoard()?.cuttlefish_url} target="_blank" rel="noopener noreferrer" title="Open in Cuttlefish" aria-label="Open in Cuttlefish"><ExternalLink size={16} /></a>
+        {/if}
+        {#if activeBoard()?.kaya_url}
+          <a class="icon-btn" href={activeBoard()?.kaya_url} target="_blank" rel="noopener noreferrer" title="Open in Kaya" aria-label="Open in Kaya"><NotebookText size={16} /></a>
+        {/if}
+      {:else}
+        <span class="crumb-view">{GLOBAL_VIEWS[view] ?? ""}</span>
+      {/if}
+    </nav>
     <div class="topbar-search">
       <Search size={15} aria-hidden="true" />
       <input
@@ -315,6 +350,7 @@
       </DropdownMenu>
     </div>
   </header>
+  <BoardDialogs />
 
   <CommandPalette bind:open={paletteOpen} navigate={(v) => show(v as typeof view)} />
 

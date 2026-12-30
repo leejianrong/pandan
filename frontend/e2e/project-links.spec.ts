@@ -14,7 +14,7 @@ test("project link icons appear only for links that are set", async ({ page }) =
   await page.request.patch(`/api/v1/boards/${board.id}`, {
     data: { cuttlefish_url: "https://cuttlefish.example/p/1" },
   });
-  await page.reload();
+  await page.goto("/?view=board");
 
   await expect(page.getByRole("link", { name: "Open in Cuttlefish" })).toHaveAttribute(
     "href",

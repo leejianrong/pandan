@@ -9,7 +9,11 @@
     Briefcase,
     ChevronDown,
     ChevronRight,
+    Columns3,
     Folder,
+    MoreHorizontal,
+    Pencil,
+    Plus,
     Hand,
     KeyRound,
     Layers,
@@ -24,7 +28,9 @@
   } from "lucide-svelte";
   import type { Icon } from "lucide-svelte";
   import { labelColor, type Board } from "../api";
-  import { boardStore, setActiveBoard } from "../board.svelte";
+  import { boardStore, boardUi, setActiveBoard } from "../board.svelte";
+  import { DropdownMenu } from "./ui";
+  import type { MenuItem } from "./ui";
 
   export type RailView =
     | "board"
@@ -148,6 +154,24 @@
     return { folders, loose };
   });
 
+  // Board actions for the current project (they used to sit in the top bar).
+  function boardMenu(b: Board): MenuItem[] {
+    const ask = (r: "rename" | "columns" | "delete") => () => {
+      boardUi.request = r;
+      if (!wide) onClose();
+    };
+    const items: MenuItem[] = [
+      { label: "Edit board", icon: Pencil, onSelect: ask("rename") },
+      { label: "Edit columns", icon: Columns3, onSelect: ask("columns") },
+    ];
+    items.push({ label: "Delete board", icon: Trash2, danger: true, separatorBefore: true, onSelect: ask("delete") });
+    return items;
+  }
+  function newBoard() {
+    boardUi.request = "create";
+    if (!wide) onClose();
+  }
+
   const hidden = $derived(!wide && !open);
 
   // On the drawer, picking a destination also closes it; the persistent column stays put.
@@ -203,6 +227,7 @@
       <span class="label">{b.name}</span>
     </button>
     {#if current}
+      <span class="row-actions">
       <button
         class="fold"
         aria-label={expanded ? `Collapse ${b.name}` : `Expand ${b.name}`}
@@ -211,6 +236,10 @@
       >
         {#if expanded}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
       </button>
+      <DropdownMenu items={boardMenu(b)} triggerClass="fold" triggerLabel="Board actions" align="start">
+        {#snippet trigger()}<MoreHorizontal size={14} />{/snippet}
+      </DropdownMenu>
+      </span>
     {/if}
     </div>
     {#if expanded}
@@ -259,7 +288,12 @@
     </button>
   {/each}
 
-  <div class="rail-heading">Projects</div>
+  <div class="rail-heading-row">
+    <div class="rail-heading">Projects</div>
+    <button class="fold" aria-label="New board" title="New board" onclick={newBoard}>
+      <Plus size={14} />
+    </button>
+  </div>
   {#if boardStore.boards.length > 1}
     <input
       class="rail-filter"
@@ -468,26 +502,40 @@
   .project-row .project {
     padding-right: 1.6rem;
   }
-  .fold {
+  .rail-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-right: 0.2rem;
+  }
+  .row-actions {
     position: absolute;
     right: 0.2rem;
     top: 50%;
     transform: translateY(-50%);
+    display: flex;
+    gap: 1px;
+  }
+  .project-row:has(.row-actions) .project {
+    padding-right: 3.3rem;
+  }
+  :global(.fold) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 1.3rem;
     height: 1.3rem;
+    padding: 0;
     border: 0;
     border-radius: 4px;
     background: none;
     color: var(--muted);
     cursor: pointer;
   }
-  .fold:hover {
+  :global(.fold:hover) {
     background: var(--state-hover);
   }
-  .fold:focus-visible {
+  :global(.fold:focus-visible) {
     outline: 2px solid var(--accent);
   }
   .rail-filter {

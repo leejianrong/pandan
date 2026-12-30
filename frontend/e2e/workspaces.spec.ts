@@ -4,7 +4,9 @@ import {
   cleanupE2eWorkspaces,
   createWorkspace,
   login,
+  ensureRailOpen,
   pickSelect,
+  railOf,
   workspaceItem,
   uniqueTitle,
 } from "./helpers";
@@ -32,11 +34,13 @@ test("create a workspace and link a board to it from the board switcher", async 
   // lets its creator attach it). createWorkspace() left the Workspaces view open; the
   // switcher itself lives in the persistent top bar regardless of view.
   const boardName = uniqueTitle("workspaceboard");
-  await page.locator(".board-switcher").getByRole("button", { name: "New board" }).click();
-  await page.getByLabel("Board name").fill(boardName);
-  await pickSelect(page, page.locator(".board-switcher"), "Workspace", workspaceName);
-  await page.locator(".board-switcher").getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.locator(".board-switcher")).toContainText(boardName);
+  await ensureRailOpen(page);
+  await railOf(page).getByRole("button", { name: "New board" }).click();
+  const dialog = page.getByRole("dialog", { name: "New board" });
+  await dialog.getByLabel("Board name").fill(boardName);
+  await pickSelect(page, dialog, "Workspace", workspaceName);
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(railOf(page)).toContainText(boardName);
 
   // The switcher stays on the Workspaces view (creating a board doesn't navigate),
   // and the card already lists the newly linked board — state is server-fetched

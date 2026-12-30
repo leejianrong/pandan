@@ -273,7 +273,7 @@ From here:
 
 ## Shaping a board's columns
 
-Open the board actions menu (the three dots beside the board name) and choose **Edit columns**. You
+Open the board actions menu (the three dots beside the current project in the sidebar) and choose **Edit columns**. You
 can add, rename, recolour and reorder columns, set a WIP limit, and delete one (its cards move to a
 column you pick). Each column has a category (Todo, Active or Done) that tells the metrics and the
 Definition of Done what it means, so the name is up to you. New boards can start from the Default,
@@ -287,6 +287,6 @@ Labels, Activity, Members, Trash). Tokens, Workspaces and Settings sit at the bo
 button in the top bar collapses it, and your choice is remembered. On a phone it is a drawer.
 
 The arrow beside the current project folds its list of views away. With two or more projects a
-filter box appears above the list. To group projects, open the board's actions menu, choose
-**Rename board** and type a name into **Folder**: the project then sits under that folder in the
+filter box appears above the list. To group projects, open the **⋯** beside the current project, choose
+**Edit board** and type a name into **Folder**: the project then sits under that folder in the
 sidebar, and the folder folds like the project views do. Clear the field to take it out again.
