@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Ban, Hand, Link as LinkIcon, Plus, Trash2, X } from "lucide-svelte";
+  import { Ban, ChevronDown, ChevronUp, Hand, Link as LinkIcon, Plus, Trash2, X } from "lucide-svelte";
   import AgentChip from "./AgentChip.svelte";
   import {
     addComment,
@@ -20,12 +20,14 @@
     addCardLink,
     board,
     cardById,
+    cardNav,
     columnList,
     editCard,
     epicFor,
     epicStore,
     labelStore,
     moveCard,
+    neighbourIds,
     removeBlocker,
     removeCard,
     removeCardLink,
@@ -444,6 +446,27 @@
     }
   }
 
+  // --- Stepping to the previous / next card in the column (PAN-297) ---------
+  const near = $derived(card ? neighbourIds(card) : { prev: null, next: null });
+  function step(id: number | null) {
+    if (id == null) return;
+    onclose();
+    cardNav.openId = id;
+  }
+  function onStepKey(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    const t = e.target;
+    // Only when focus is not in something that uses the arrows itself.
+    if (
+      t instanceof Element &&
+      t.closest("input, textarea, select, [contenteditable], [role=listbox], [role=menu], [role=combobox]")
+    )
+      return;
+    e.preventDefault();
+    step(e.key === "ArrowUp" ? near.prev : near.next);
+  }
+
   // --- Delete (confirm inline in the footer) ------------------------------
   let confirming = $state(false);
   let deleting = $state(false);
@@ -462,6 +485,8 @@
   }
 </script>
 
+<svelte:window onkeydown={onStepKey} />
+
 {#if card}
   <Modal label="Card {ticket}: {card.title}" {onclose}>
     <form class="card-form card-modal" onsubmit={submit}>
@@ -477,6 +502,30 @@
         {/if}
         {#if epic}
           <span class="epic-tag" title="{displayRef(epic)} · {epic.name}">{epic.name}</span>
+        {/if}
+        {#if near.prev != null || near.next != null}
+          <span class="modal-step">
+            <button
+              type="button"
+              class="icon-btn"
+              title="Previous card (↑)"
+              aria-label="Previous card"
+              disabled={near.prev == null}
+              onclick={() => step(near.prev)}
+            >
+              <ChevronUp size={18} />
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              title="Next card (↓)"
+              aria-label="Next card"
+              disabled={near.next == null}
+              onclick={() => step(near.next)}
+            >
+              <ChevronDown size={18} />
+            </button>
+          </span>
         {/if}
         <button
           type="button"

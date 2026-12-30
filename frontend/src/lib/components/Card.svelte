@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Ban, CalendarClock, Hand, Link as LinkIcon, Pencil, Trash2 } from "lucide-svelte";
   import { labelColor, type Card, type Priority } from "../api";
-  import { cardById, categoryOf, epicFor, removeCard } from "../board.svelte";
+  import { cardById, cardNav, categoryOf, epicFor, removeCard } from "../board.svelte";
   import { kbd } from "../keyboard.svelte";
   import { displayRef } from "../tickets";
   import CardModal from "./CardModal.svelte";
@@ -50,6 +50,14 @@
   // view (P1 face) · confirmDelete (P4 quick-delete). Full view/edit is the modal.
   let mode = $state<"view" | "confirmDelete">("view");
   let showModal = $state(false);
+  // The card view's previous/next buttons ask the neighbour to open (PAN-297).
+  $effect(() => {
+    if (cardNav.openId === card.id) {
+      cardNav.openId = null;
+      modalEditFocus = false;
+      showModal = true;
+    }
+  });
   // Opened via the `e` shortcut → modal lands focused on the title for editing.
   let modalEditFocus = $state(false);
   let deleting = $state(false);
