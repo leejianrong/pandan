@@ -285,3 +285,8 @@ On a wide screen the left sidebar is always there: Search (also ⌘K), Home and 
 projects. The project you are in opens out into its own views (Board, Backlog, Dashboard, Epics,
 Labels, Activity, Members, Trash). Tokens, Workspaces and Settings sit at the bottom. The menu
 button in the top bar collapses it, and your choice is remembered. On a phone it is a drawer.
+
+The arrow beside the current project folds its list of views away. With two or more projects a
+filter box appears above the list. To group projects, open the board's actions menu, choose
+**Rename board** and type a name into **Folder**: the project then sits under that folder in the
+sidebar, and the folder folds like the project views do. Clear the field to take it out again.

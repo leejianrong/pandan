@@ -209,6 +209,7 @@ export async function editBoard(
   lifecycle?: BoardLifecycle,
   dod?: { items: { id?: number; text: string }[]; strict: boolean },
   links?: { cuttlefish: string; kaya: string },
+  folder?: string,
 ): Promise<void> {
   await updateBoard(id, {
     name,
@@ -218,6 +219,7 @@ export async function editBoard(
     ...(links
       ? { cuttlefish_url: links.cuttlefish.trim() || null, kaya_url: links.kaya.trim() || null }
       : {}),
+    ...(folder !== undefined ? { folder: folder.trim() || null } : {}),
   });
   await refetchBoards();
 }

@@ -931,7 +931,22 @@ class BoardLifecycle(str, Enum):
 
 
 MAX_BOARD_LOGO_LEN = 500  # board.logo varchar(500)
+MAX_BOARD_FOLDER_LEN = 60  # board.folder varchar(60)
 MAX_BOARD_BACKGROUND_LEN = 32  # board.background varchar(32)
+
+
+def _validate_board_folder(v: str | None) -> str | None:
+    """A folder is a short name; surrounding space is trimmed and blank clears it (PAN-299)."""
+    if v is None:
+        return None
+    v = v.strip()
+    if not v:
+        return None
+    if len(v) > MAX_BOARD_FOLDER_LEN or any(ord(ch) < 32 for ch in v):
+        raise ValueError(
+            f"folder must be 1-{MAX_BOARD_FOLDER_LEN} characters, no control characters"
+        )
+    return v
 
 
 def _validate_board_logo(v: str | None) -> str | None:
@@ -986,6 +1001,7 @@ class BoardCreate(BaseModel):
     template: Literal["default", "scrum", "agentic"] = "default"
     logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
     background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+    folder: Annotated[str | None, Field(max_length=MAX_BOARD_FOLDER_LEN * 2)] = None
     cuttlefish_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
     kaya_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
 
@@ -998,6 +1014,11 @@ class BoardCreate(BaseModel):
     @classmethod
     def logo_ok(cls, v: str | None) -> str | None:
         return _validate_board_logo(v)
+
+    @field_validator("folder")
+    @classmethod
+    def folder_ok(cls, v: str | None) -> str | None:
+        return _validate_board_folder(v)
 
     @field_validator("background")
     @classmethod
@@ -1054,6 +1075,7 @@ class BoardUpdate(BaseModel):
     # PAN-232: ``null`` clears (a tile may go back to unstyled), unlike lifecycle.
     logo: Annotated[str | None, Field(max_length=MAX_BOARD_LOGO_LEN)] = None
     background: Annotated[str | None, Field(max_length=MAX_BOARD_BACKGROUND_LEN)] = None
+    folder: Annotated[str | None, Field(max_length=MAX_BOARD_FOLDER_LEN * 2)] = None
     cuttlefish_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
     kaya_url: Annotated[str | None, Field(max_length=MAX_URL_LEN)] = None
 
@@ -1066,6 +1088,11 @@ class BoardUpdate(BaseModel):
     @classmethod
     def logo_ok(cls, v: str | None) -> str | None:
         return _validate_board_logo(v)
+
+    @field_validator("folder")
+    @classmethod
+    def folder_ok(cls, v: str | None) -> str | None:
+        return _validate_board_folder(v)
 
     @field_validator("background")
     @classmethod
@@ -1149,6 +1176,7 @@ class BoardSummary(BaseModel):
     # PAN-294: the tile Home and the sidebar draw for the project.
     logo: str | None = None
     background: str | None = None
+    folder: str | None = None
     # Live (not trashed) cards per column; every column is present, zero or not.
     counts: dict[str, int]
     # Open cards held up by an open blocker, and cards flagged for a human.
@@ -1183,6 +1211,7 @@ class BoardRead(BaseModel):
     # PAN-232: tile styling — an emoji or image URL, and a palette token.
     logo: str | None = None
     background: str | None = None
+    folder: str | None = None
     # PAN-264: links to the project in Cuttlefish and Kaya.
     cuttlefish_url: str | None = None
     kaya_url: str | None = None

@@ -205,6 +205,10 @@ A board's tile can carry a **logo** (one emoji, or an http(s) image URL; no uplo
 `pandan board update 5 --logo 🧪 --background sky`. Pass `""` to clear either. A bad value is
 rejected with the list of valid tokens.
 
+A board can be filed in a **folder**, which is how the web sidebar groups projects:
+`pandan board update 5 --folder Work`. Folders are just names (up to 60 characters, one level);
+a folder exists while a board is in it, and `--folder ""` takes a board out.
+
 Link a project to its Cuttlefish project and Kaya workspace with `--cuttlefish-url` and
 `--kaya-url` (http(s) URLs, `""` clears). The board header and the portfolio row show an icon
 for each link that is set, and hide the rest.
