@@ -290,3 +290,10 @@ The arrow beside the current project folds its list of views away. With two or m
 filter box appears above the list. To group projects, open the **⋯** beside the current project, choose
 **Edit board** and type a name into **Folder**: the project then sits under that folder in the
 sidebar, and the folder folds like the project views do. Clear the field to take it out again.
+
+## The card view
+
+Click a card to open it. The description and comments sit on the left and the properties (status,
+points, assignee, epic, priority, risk, due date, labels) in a column on the right. The up and down
+buttons in the header, or the **↑** and **↓** keys while focus is not in a field, step to the card
+above or below in the same column without going back to the board.

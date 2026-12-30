@@ -1782,10 +1782,26 @@ button.primary:disabled {
 }
 .modal-grid {
   display: grid;
-  grid-template-columns: 1fr 250px;
+  grid-template-columns: 1fr 300px;
+}
+/* The card view is wider than the other dialogs: description and comments get room. */
+.modal:has(.card-modal) {
+  width: min(980px, 100%);
+}
+.modal-step {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.1rem;
+}
+.modal-step + .modal-close {
+  margin-left: 0;
+}
+.modal-step .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .modal-main {
-  padding: 1.25rem 1.4rem 1.5rem;
+  padding: 1.5rem 1.75rem 1.5rem;
   min-width: 0;
 }
 .modal-rail {
@@ -1801,9 +1817,7 @@ button.primary:disabled {
 .epic-modal .field-label {
   font-size: var(--type-label-medium-size);
   line-height: var(--type-label-medium-line-height);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 500;
   color: var(--muted);
 }
 

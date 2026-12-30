@@ -384,6 +384,18 @@ export function epicFor(id: number | null): Epic | null {
 }
 
 // Stories that belong to a given epic (for the Epics-view rollup).
+// Stepping between cards from inside the card view (PAN-297): the modal asks for the
+// neighbour by id, and that card's own component opens its modal.
+export const cardNav = $state<{ openId: number | null }>({ openId: null });
+
+// The cards either side of this one in its column, as the board lists them.
+export function neighbourIds(card: Card): { prev: number | null; next: number | null } {
+  const list = cardsFor(card.column);
+  const i = list.findIndex((c) => c.id === card.id);
+  if (i < 0) return { prev: null, next: null };
+  return { prev: list[i - 1]?.id ?? null, next: list[i + 1]?.id ?? null };
+}
+
 export function cardsForEpic(epicId: number): Card[] {
   return board.cards.filter((c) => c.epic_id === epicId);
 }
